@@ -10,6 +10,14 @@ export function rrc(t: number, beta: number): number {
   return num / den;
 }
 
+/** Bring each finite pulse and its slope to zero before dropping the outer tap. */
+export function shapedPulse(t: number, beta: number, span: number): number {
+  const remaining = span / 2 - Math.abs(t);
+  if (remaining <= 0) return 0;
+  const window = remaining < 1 ? 0.5 - 0.5 * Math.cos(Math.PI * remaining) : 1;
+  return rrc(t, beta) * window;
+}
+
 /** Tabulated RRC over [-span/2, span/2] symbols for fast linear-interpolated lookup. */
 export class RrcTable {
   private readonly table: Float32Array;
@@ -20,7 +28,7 @@ export class RrcTable {
     this.res = res;
     const n = span * res + 1;
     this.table = new Float32Array(n + 1);
-    for (let i = 0; i < n; i++) this.table[i] = rrc(i / res - this.half, beta);
+    for (let i = 0; i < n; i++) this.table[i] = shapedPulse(i / res - this.half, beta, span);
   }
   at(t: number): number {
     const x = (t + this.half) * this.res;

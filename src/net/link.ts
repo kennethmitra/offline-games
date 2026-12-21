@@ -1,23 +1,29 @@
+import type { WireMode } from '../modem/params';
+
 /**
  * Link layer abstraction: moves opaque byte frames between devices on one of
  * several frequency channels. Half-duplex: a device cannot hear anything while
  * it is transmitting. Implementations: AcousticLink (real modem), SimLink (tests).
  */
 export interface Link {
-  /** Number of frequency channels (channel 0 is reserved for the host). */
+  /** Channel 0 carries the host's broadcasts and the shared return path. */
   readonly numChannels: number;
+  /** An assigned carrier may exceed the audio route's usable sample rate. */
+  supportsChannel?(channel: number): boolean;
+  /** Limit the occupied bandwidth when other seats have adjacent uplinks. */
+  uplinkBaudLimit?(channel: number, guests: number): number;
   /** Max bytes per frame. */
   readonly mtu: number;
-  /** Transmit a frame; resolves when it has finished playing. */
-  send(frame: Uint8Array, channel: number): Promise<void>;
+  /** The optional callback reports the waveform duration when playback starts. Resolves at the end. */
+  send(frame: Uint8Array, channel: number, onStart?: (durationMs: number) => void, mode?: WireMode): Promise<void>;
   /** Choose which channels this device demodulates. */
   listen(channels: number[]): void;
   /** Called for every frame received intact (CRC ok). */
-  onFrame: ((frame: Uint8Array, channel: number) => void) | null;
+  onFrame: ((frame: Uint8Array, channel: number, mode?: WireMode) => void) | null;
   /** Carrier sense: is someone currently transmitting on this channel? */
   isBusy(channel: number): boolean;
   /** Estimated on-air time for a frame of this many bytes (ms). */
-  airtimeMs(bytes: number): number;
+  airtimeMs(bytes: number, mode?: WireMode): number;
 }
 
 export interface Clock {
@@ -45,16 +51,12 @@ export class Notifier {
       const fin = () => {
         if (done) return;
         done = true;
+        const index = this.waiters.indexOf(fin);
+        if (index >= 0) this.waiters.splice(index, 1);
         resolve();
       };
       this.waiters.push(fin);
       void this.clock.sleep(ms).then(fin);
     });
   }
-}
-
-/** Channel → carrier frequency plan (2:3:4:5 harmonic ratios sound like a chord). */
-export function channelFrequencies(numChannels: number, baud: number): number[] {
-  const spacing = Math.max(600, Math.ceil((baud * 1.5 * 1.3) / 100) * 100);
-  return Array.from({ length: numChannels }, (_, i) => 1200 + i * spacing);
 }

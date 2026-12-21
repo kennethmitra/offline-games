@@ -6,11 +6,15 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Demodulator } from '../src/modem/demodulator';
 import { modulate } from '../src/modem/modulator';
-import { DEFAULT_PARAMS, frameDurationSec } from '../src/modem/params';
+import { DEFAULT_PARAMS, frameDurationSec, type DataMode } from '../src/modem/params';
+import { RateReceiver } from '../src/modem/rate-receiver';
+import { gameCarriers } from '../src/net/acoustic-channels';
+import { decodePacket, encodePacket, T } from '../src/net/packet';
+import { loadPayloadCodec } from '../src/transport/payload-codec';
 import { fnv1a } from '../src/net/bits';
-import { channelFrequencies, Link } from '../src/net/link';
+import type { Link } from '../src/net/link';
 import { ClientSession, HostSession, Player, SessionGame } from '../src/net/session';
-import { gauss, rng } from './channel';
+import { gauss, resample, rng } from './channel';
 
 const FS = 48000;
 const TICK_MS = 20;
@@ -116,8 +120,45 @@ class ListGame implements SessionGame {
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
+it.each([
+  { hostRate: 44100, modes: ['qpsk-600', '8psk-600'] },
+  { hostRate: 48000, modes: ['8psk', 'bpsk-150', 'qpsk', 'bpsk', '8psk'] },
+])('decodes overlapping game orders from one mixed microphone stream at $hostRate Hz', async ({ hostRate, modes }) => {
+  const codec = await loadPayloadCodec();
+  const carriers = gameCarriers(DEFAULT_PARAMS.carrierHz);
+  const noise = rng(61);
+  const mix = Float32Array.from({ length: 3 * hostRate }, () => 0.0006 * gauss(noise));
+  const received: (ReturnType<typeof decodePacket>)[] = [];
+  const packets = modes.map((mode, i) => {
+    const packet = { type: T.Propose as const, session: 711, src: i + 1, pseq: 3, have: 2, data: Uint8Array.of(3, i, 48 + i, 0) };
+    const packed = codec.pack(encodePacket(packet));
+    const sourceRate = i % 2 ? 44100 : 48000;
+    const tx = modulate(packed.bytes, sourceRate, { ...DEFAULT_PARAMS, carrierHz: carriers[i + 1] }, mode as DataMode, packed.coding);
+    const wave = resample(tx, hostRate / sourceRate * (1 + (i - 2) * 0.000025));
+    const start = Math.floor(hostRate * (0.1 + i * 0.013));
+    const echo = Math.floor(hostRate * 0.003);
+    const gain = [0.15, 0.38, 0.19, 0.28, 0.1][i];
+    for (let j = 0; j < wave.length; j++) {
+      mix[start + j] += gain * wave[j];
+      mix[start + j + echo] -= 0.22 * gain * wave[j];
+    }
+    return packet;
+  });
+  for (const [channel, carrierHz] of carriers.slice(0, modes.length + 1).entries()) {
+    const rx = new RateReceiver(hostRate, { ...DEFAULT_PARAMS, carrierHz });
+    rx.onFrame = frame => {
+      if (!frame.ok || !frame.payload) return;
+      const packet = decodePacket(codec.unpack(frame.coding, frame.payload));
+      expect(packet?.src).toBe(channel);
+      received.push(packet);
+    };
+    for (let i = 0; i < mix.length; i += 1024) rx.push(mix.subarray(i, i + 1024));
+  }
+  expect(received).toEqual(packets);
+}, 20_000);
+
 it('two clients transmitting simultaneously on different carriers are both decoded', async () => {
-  const freqs = channelFrequencies(4, DEFAULT_PARAMS.baud);
+  const freqs = gameCarriers(DEFAULT_PARAMS.carrierHz);
   const air = new DspAir(freqs);
   const host = new DspLink(air);
   const a = new DspLink(air);
@@ -133,7 +174,7 @@ it('two clients transmitting simultaneously on different carriers are both decod
 }, 60000);
 
 it('session with host + 2 clients over real DSP converges', async () => {
-  const freqs = channelFrequencies(4, DEFAULT_PARAMS.baud);
+  const freqs = gameCarriers(DEFAULT_PARAMS.carrierHz);
   const air = new DspAir(freqs);
   const hg = new ListGame();
   const host = new HostSession(new DspLink(air), hg, { gameId: 3, name: 'H', maxPlayers: 3 });

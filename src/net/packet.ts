@@ -4,13 +4,15 @@
  * src: 0 = host, 1..14 = player slots, 15 = not yet assigned.
  */
 import { BitReader, BitWriter } from './bits';
+import { MAX_NAME_BYTES } from '../player';
 
 export const MAGIC = 0b101;
 export const SRC_HOST = 0;
 export const SRC_NONE = 15;
 /** Log entries proposed by the session itself (lobby/start) use this slot. */
 export const SLOT_SYSTEM = 15;
-export const NO_INDEX = 0xffff; // "have nothing yet"
+export const NO_INDEX = 0xffff;
+const EXTENDED_ACK_INDEX = 0x1fff; // "have nothing yet"
 
 export enum T {
   Join = 1,
@@ -20,6 +22,7 @@ export enum T {
   Ack = 5,
   SyncReq = 6,
   Reject = 7,
+  Sealed = 8,
 }
 
 export interface Header {
@@ -36,28 +39,36 @@ export interface LogEntry {
 }
 
 export type Packet =
-  | (Header & { type: T.Join; nonce: number; gameId: number; name: string })
-  | (Header & { type: T.Welcome; nonce: number; slot: number; gameId: number; logLen: number })
+  | (Header & { type: T.Join; playerId: number; gameId: number; name: string; adaptive?: true })
+  | (Header & { type: T.Welcome; playerId: number; slot: number; gameId: number; logLen: number; adaptive?: true; seals?: { turn: number; mask: number } })
   | (Header & { type: T.Propose; pseq: number; have: number; data: Uint8Array })
   | (Header & { type: T.Log; hash: number; entries: LogEntry[] })
-  | (Header & { type: T.Ack; have: number })
+  | (Header & { type: T.Ack; have: number; profile: number })
   | (Header & { type: T.SyncReq; have: number })
-  | (Header & { type: T.Reject; pseq: number; code: number });
+  | (Header & { type: T.Sealed; target: number; pseq: number; turn: number; mask: number; profile: number; channel: number })
+  | (Header & { type: T.Reject; pseq: number; code: number; target?: number });
 
 const enc = new TextEncoder();
-const dec = new TextDecoder();
+const dec = new TextDecoder('utf-8', { fatal: true });
+
+/** Trim a name at a complete UTF-8 character. */
+export function encodeName(name: string): Uint8Array {
+  const buffer = new Uint8Array(MAX_NAME_BYTES);
+  return buffer.subarray(0, enc.encodeInto(name, buffer).written);
+}
 
 export function encodePacket(p: Packet): Uint8Array {
   const w = new BitWriter();
   w.write(MAGIC, 3).write(p.type, 5).write(p.session & 0xfff, 12).write(p.src & 0xf, 4);
   switch (p.type) {
     case T.Join: {
-      const name = enc.encode(p.name).subarray(0, 16);
-      w.write(p.nonce, 16).write(p.gameId, 8).write(name.length, 5).writeBytes(name);
+      const name = encodeName(p.name);
+      w.write(p.playerId, 32).write(p.gameId, 8).write(name.length, 5).writeBytes(name).write(p.adaptive ? 1 : 0, 1);
       break;
     }
     case T.Welcome:
-      w.write(p.nonce, 16).write(p.slot, 4).write(p.gameId, 8).write(p.logLen, 16);
+      w.write(p.playerId, 32).write(p.slot, 4).write(p.gameId, 8).write(p.logLen, 16).write(p.adaptive ? 1 : 0, 1);
+      if (p.seals) w.write(p.seals.turn, 8).write(p.seals.mask, 6);
       break;
     case T.Propose:
       w.write(p.pseq, 8).write(p.have, 16).write(p.data.length, 8).writeBytes(p.data);
@@ -69,14 +80,26 @@ export function encodePacket(p: Packet): Uint8Array {
       break;
     }
     case T.Ack:
+      w.write(p.profile, 3).write(Math.min(p.have, EXTENDED_ACK_INDEX), 13);
+      if (p.have >= EXTENDED_ACK_INDEX) w.write(p.have, 16);
+      break;
     case T.SyncReq:
       w.write(p.have, 16);
       break;
+    case T.Sealed:
+      w.write(p.target, 4).write(p.pseq, 8).write(p.turn, 8).write(p.mask, 6).write(p.profile, 3).write(p.channel, 3);
+      break;
     case T.Reject:
       w.write(p.pseq, 8).write(p.code, 8);
+      if (p.target !== undefined) w.write(p.target, 4);
       break;
   }
   return w.finish();
+}
+
+// Discovery frames already had padding here. Old readers see the same fields and size.
+function capability(r: BitReader): { adaptive?: true } {
+  return r.remainingBits && r.read(1) ? { adaptive: true } : {};
 }
 
 /** Returns null for anything that isn't one of our packets (e.g. Modem Lab test frames). */
@@ -91,13 +114,19 @@ export function decodePacket(b: Uint8Array): Packet | null {
     const h = { session, src };
     switch (type) {
       case T.Join: {
-        const nonce = r.read(16);
+        const playerId = r.read(32);
+        if (!playerId) return null;
         const gameId = r.read(8);
         const n = r.read(5);
-        return { ...h, type, nonce, gameId, name: dec.decode(r.readBytes(n)) };
+        if (n > MAX_NAME_BYTES) return null;
+        return { ...h, type, playerId, gameId, name: dec.decode(r.readBytes(n)), ...capability(r) };
       }
-      case T.Welcome:
-        return { ...h, type, nonce: r.read(16), slot: r.read(4), gameId: r.read(8), logLen: r.read(16) };
+      case T.Welcome: {
+        const playerId = r.read(32);
+        if (!playerId) return null;
+        const welcome = { ...h, type, playerId, slot:r.read(4), gameId:r.read(8), logLen:r.read(16), ...capability(r) } as const;
+        return r.remainingBits >= 14 ? { ...welcome, seals:{ turn:r.read(8), mask:r.read(6) } } : welcome;
+      }
       case T.Propose: {
         const pseq = r.read(8);
         const have = r.read(16);
@@ -119,11 +148,16 @@ export function decodePacket(b: Uint8Array): Packet | null {
         }
         return { ...h, type, hash, entries };
       }
-      case T.Ack:
+      case T.Ack: {
+        const profile = r.read(3), short = r.read(13);
+        return { ...h, type, profile, have: short === EXTENDED_ACK_INDEX ? r.read(16) : short };
+      }
       case T.SyncReq:
         return { ...h, type, have: r.read(16) };
+      case T.Sealed:
+        return { ...h, type, target:r.read(4), pseq:r.read(8), turn:r.read(8), mask:r.read(6), profile:r.read(3), channel:r.read(3) };
       case T.Reject:
-        return { ...h, type, pseq: r.read(8), code: r.read(8) };
+        return { ...h, type, pseq: r.read(8), code: r.read(8), ...(r.remainingBits >= 4 ? { target: r.read(4) } : {}) };
       default:
         return null;
     }

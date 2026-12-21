@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T01:24:10.758Z",
+  "title": "Sonar Link design system",
+  "extensions": {
+    "shadows": [
+      { "name": "instrument", "value": "inset 0 2px 3px #203d382c", "purpose": "Recess the carrier and microphone readout." },
+      { "name": "key", "value": "inset 0 -2px 1px #16303534", "purpose": "Mark the lower edge of a filled radio key." }
+    ],
+    "motion": [
+      { "name": "key-press", "value": "translateY(1px)", "purpose": "Move an enabled key during press when motion is allowed." }
+    ],
+    "breakpoints": [
+      { "name": "stack-radio-keys-at-or-below", "value": "19rem" },
+      { "name": "two-column-desk-at-or-above", "value": "45rem" },
+      { "name": "wide-desk-at-or-above", "value": "65rem" }
+    ]
+  }
+}

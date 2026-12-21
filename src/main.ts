@@ -1,36 +1,47 @@
-import './style.css';
-import { mountShell } from './app/shell';
+async function mount() {
+  const root = document.getElementById('app')!;
+  if (!new URLSearchParams(location.search).has('radio')) {
+    const [{ GameController }, { mountGame }, { openAcousticRoom }] = await Promise.all([
+      import('./games/naval/controller'), import('./games/naval/ui'), import('./net/acoustic-room'),
+    ]);
+    let store: Storage | undefined;
+    try { store = window.localStorage; } catch { /* Play can continue without a save. */ }
+    const controller = new GameController(openAcousticRoom, store);
+    const unmount = mountGame(root, controller);
+    window.addEventListener('pagehide', () => { unmount(); void controller.close(); }, { once: true });
+  } else {
+    const [{ station }, { mountStation }] = await Promise.all([import('./station'), import('./station-view/station')]);
+    const unmount = mountStation(root);
+    window.addEventListener('pagehide', () => { unmount(); void station.stop(); }, { once: true });
+  }
+}
 
-declare const __APP_VERSION__: string;
-const version = __APP_VERSION__;
+void mount();
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
-mountShell(document.getElementById('app')!, version);
-
-// ---- service worker + update banner ----
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  const banner = document.getElementById('update')!;
-  let reloading = false;
+if (import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext) {
+  const update = document.querySelector<HTMLButtonElement>('#update')!;
+  let updating = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloading) return;
-    reloading = true;
-    location.reload();
+    if (updating) location.reload();
   });
-  const showUpdate = (sw: ServiceWorker) => {
-    banner.hidden = false;
-    banner.textContent = '⬆️ A new version is ready. Tap to update.';
-    banner.onclick = () => sw.postMessage('skipWaiting');
+  const offerUpdate = (worker: ServiceWorker) => {
+    update.hidden = false;
+    update.onclick = () => {
+      updating = true;
+      worker.postMessage('skipWaiting');
+    };
   };
-  navigator.serviceWorker.register('./sw.js').then((reg) => {
-    if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+  navigator.serviceWorker.register('./sw.js').then(reg => {
+    if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
     reg.addEventListener('updatefound', () => {
-      const sw = reg.installing;
-      sw?.addEventListener('statechange', () => {
-        if (sw.state === 'installed' && navigator.serviceWorker.controller) showUpdate(sw);
+      const worker = reg.installing;
+      worker?.addEventListener('statechange', () => {
+        if (worker.state === 'installed' && navigator.serviceWorker.controller) offerUpdate(worker);
       });
     });
-    // check for updates whenever the app comes to the foreground
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') reg.update().catch(() => undefined);
+      if (document.visibilityState === 'visible') void reg.update().catch(() => {});
     });
-  });
+  }).catch(error => console.warn('Offline installation unavailable', error));
 }

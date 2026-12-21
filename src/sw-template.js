@@ -25,10 +25,12 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
     caches.open(CACHE).then(async (c) => {
-      const hit = await c.match(req, { ignoreSearch: true });
+      // Module and stylesheet requests can send a different Origin header
+      // than installation did. These are our own immutable, same-origin files.
+      const hit = await c.match(req, { ignoreSearch: true, ignoreVary: true });
       if (hit) return hit;
       if (req.mode === 'navigate') {
-        const shell = await c.match('./index.html');
+        const shell = await c.match('./index.html', { ignoreVary: true });
         if (shell) return shell;
       }
       return fetch(req);

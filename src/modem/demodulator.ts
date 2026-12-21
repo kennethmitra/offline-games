@@ -1,5 +1,5 @@
 /**
- * Streaming acoustic QPSK receiver.
+ * Streaming acoustic PSK receiver with automatic per-frame format detection.
  *
  * Pipeline: mic samples (any rate) -> mix to baseband -> fractional decimation
  * to baud*SPS -> RRC matched filter -> preamble correlator (detection, timing,
@@ -16,24 +16,32 @@ import {
   PREAMBLE,
   viterbiDecode,
 } from './codec';
+import { ADAPTIVE_PREAMBLE, POINTS, sliceSymbol, SYNC_BLOCK, SYNC_SIGNS } from './psk';
 import { solveComplex } from './linalg';
 import {
+  ADAPTIVE_HEADER_BITS, ADAPTIVE_HEADER_SYMBOLS, BITS_PER_SYMBOL, readFormat, type PayloadCoding, type WireMode,
+  assertCarrierFits,
   HEADER_INFO_BITS,
   HEADER_SYMBOLS,
   MAX_PAYLOAD,
   ModemParams,
-  payloadSymbols,
+  payloadCodedBits, payloadSymbols,
   PREAMBLE_LEN,
   RRC_SPAN,
   SPS,
   leadInSymbols,
 } from './params';
-import { rrc, lowpassTap } from './pulse';
+import { shapedPulse, lowpassTap } from './pulse';
 
 export interface FrameResult {
+  baud: number;
+  coding: PayloadCoding;
+  /** Bytes actually modulated before FEC. */
+  wireBytes?: number;
+  mode: WireMode;
   ok: boolean;
   payload?: Uint8Array;
-  error?: 'header' | 'crc';
+  error?: 'header' | 'crc' | 'coding';
   payloadLen?: number;
   /** Estimated SNR after equalisation (dB). */
   snrDb: number;
@@ -100,16 +108,25 @@ function nextPow2(n: number): number {
 type State = 'search' | 'header' | 'payload';
 
 interface FrameCtx {
+  coding: PayloadCoding;
+  mode: WireMode;
+  headerSymbols: number;
   t0: number;
   corr: number;
   gRe: number;
   gIm: number;
+  /** Coarse carrier rotation, radians per symbol. */
+  omega: number;
   need: number;
   len: number;
 }
 
 const PHASES = 32;
 const CHUNK = 4096;
+// Nine symbols stay coherent even when two phone clocks differ by several Hz
+// at 18.5 kHz. Seven such blocks cover the full 63-symbol preamble.
+const CORR_BLOCK = SYNC_BLOCK;
+const CORR_BLOCKS = PREAMBLE_LEN / CORR_BLOCK;
 
 export class Demodulator {
   readonly fs: number;
@@ -145,8 +162,12 @@ export class Demodulator {
   private nextS = 0;
   private bestS = -1;
   private bestM = 0;
+  private bestAdaptive = false;
   private bestRe = 0;
   private bestIm = 0;
+  private bestOmega = 0;
+  private readonly blockRe = new Float64Array(CORR_BLOCKS);
+  private readonly blockIm = new Float64Array(CORR_BLOCKS);
   private frame: FrameCtx | null = null;
 
   // diagnostics
@@ -158,6 +179,7 @@ export class Demodulator {
   noiseFloor = 1e-6;
 
   constructor(sampleRate: number, params: ModemParams, opts: Partial<DemodOptions> = {}) {
+    assertCarrierFits(sampleRate, params);
     this.fs = sampleRate;
     this.p = params;
     this.o = { ...DEFAULT_DEMOD, ...opts };
@@ -190,7 +212,7 @@ export class Demodulator {
     this.mf = new Float32Array(n);
     let e = 0;
     for (let i = 0; i < n; i++) {
-      const v = rrc((i - (n - 1) / 2) / SPS, params.rolloff);
+      const v = shapedPulse((i - (n - 1) / 2) / SPS, params.rolloff, RRC_SPAN);
       this.mf[i] = v;
       e += v * v;
     }
@@ -198,7 +220,7 @@ export class Demodulator {
     for (let i = 0; i < n; i++) this.mf[i] *= g;
 
     const maxSyms =
-      leadInSymbols(params) + PREAMBLE_LEN + HEADER_SYMBOLS + payloadSymbols(MAX_PAYLOAD) + params.tailSymbols + 64;
+      leadInSymbols(params) + PREAMBLE_LEN + ADAPTIVE_HEADER_SYMBOLS + payloadSymbols(MAX_PAYLOAD, 'bpsk') + params.tailSymbols + 64;
     const cap = nextPow2(maxSyms * SPS + 4 * this.fd);
     this.z = new CBuf(cap);
     this.mHist = new Float32Array(cap);
@@ -208,6 +230,8 @@ export class Demodulator {
   get busy(): boolean {
     return this.state !== 'search' || this.bandPower > 6 * this.noiseFloor;
   }
+
+  get receiveState(): State { return this.state; }
 
   /** Discard any partially received frame (e.g. after we transmitted ourselves). */
   resetFrame() {
@@ -286,22 +310,53 @@ export class Demodulator {
     if (this.noiseFloor < 1e-12) this.noiseFloor = 1e-12;
   }
 
-  private corrAt(s: number): { m: number; cr: number; ci: number } {
+  private corrAt(s: number) {
     const z = this.z;
+    let e = 0;
+    let blockPower = 0;
+    for (let b = 0; b < CORR_BLOCKS; b++) {
+      let re = 0;
+      let im = 0;
+      for (let j = 0; j < CORR_BLOCK; j++) {
+        const i = b * CORR_BLOCK + j;
+        const k = (s + i * SPS) & z.mask;
+        re += PREAMBLE[i] * z.re[k];
+        im += PREAMBLE[i] * z.im[k];
+        e += z.re[k] ** 2 + z.im[k] ** 2;
+      }
+      this.blockRe[b] = re;
+      this.blockIm[b] = im;
+      blockPower += re * re + im * im;
+    }
+    // This upper bound avoids trigonometry at ordinary noise / silence levels.
+    if (e <= 1e-20 || blockPower < this.o.threshold * CORR_BLOCK * e)
+      return { m: 0, cr: 0, ci: 0, omega: 0, adaptive: false };
+    const original = this.syncScore(e, false);
+    const adaptive = this.syncScore(e, true);
+    return original.m >= adaptive.m ? original : adaptive;
+  }
+
+  private syncScore(e: number, adaptive: boolean) {
+    let crossRe = 0, crossIm = 0;
+    for (let b = 1; b < CORR_BLOCKS; b++) {
+      const sign = adaptive ? SYNC_SIGNS[b] * SYNC_SIGNS[b - 1] : 1;
+      const re = this.blockRe[b], im = this.blockIm[b];
+      crossRe += sign * (re * this.blockRe[b - 1] + im * this.blockIm[b - 1]);
+      crossIm += sign * (im * this.blockRe[b - 1] - re * this.blockIm[b - 1]);
+    }
+    const angle = Math.atan2(crossIm, crossRe);
+    const omega = angle / CORR_BLOCK;
     let cr = 0;
     let ci = 0;
-    let e = 0;
-    for (let i = 0; i < PREAMBLE_LEN; i++) {
-      const k = (s + i * SPS) & z.mask;
-      const zr = z.re[k];
-      const zi = z.im[k];
-      const b = PREAMBLE[i];
-      cr += b * zr;
-      ci += b * zi;
-      e += zr * zr + zi * zi;
+    for (let b = 0; b < CORR_BLOCKS; b++) {
+      const phase = b * angle + (CORR_BLOCK - 1) * omega / 2;
+      const sign = adaptive ? SYNC_SIGNS[b] : 1;
+      const c = Math.cos(phase) * sign;
+      const s = Math.sin(phase) * sign;
+      cr += this.blockRe[b] * c + this.blockIm[b] * s;
+      ci += this.blockIm[b] * c - this.blockRe[b] * s;
     }
-    const m = e > 1e-20 ? (cr * cr + ci * ci) / (PREAMBLE_LEN * e) : 0;
-    return { m, cr, ci };
+    return { m: (cr * cr + ci * ci) / (PREAMBLE_LEN * e), cr, ci, omega, adaptive };
   }
 
   private run() {
@@ -311,7 +366,7 @@ export class Demodulator {
     while (this.state === 'search' && this.nextS + span < z.end) {
       const s = this.nextS++;
       if (!z.valid(s)) continue;
-      const { m, cr, ci } = this.corrAt(s);
+      const { m, cr, ci, omega, adaptive } = this.corrAt(s);
       this.mHist[s & z.mask] = m;
       if (m > this.corrPeak) this.corrPeak = m;
       if (m >= this.o.threshold && (this.bestS < 0 || m > this.bestM)) {
@@ -319,6 +374,8 @@ export class Demodulator {
         this.bestM = m;
         this.bestRe = cr;
         this.bestIm = ci;
+        this.bestOmega = omega;
+        this.bestAdaptive = adaptive;
       }
       if (this.bestS >= 0 && s >= this.bestS + 2 * SPS) {
         this.detect();
@@ -344,7 +401,9 @@ export class Demodulator {
     const gRe = (this.bestRe + this.bestIm) * c;
     const gIm = (this.bestIm - this.bestRe) * c;
     const t0 = s + d;
-    this.frame = { t0, corr: m0, gRe, gIm, need: this.needFor(t0, HEADER_SYMBOLS), len: -1 };
+    const headerSymbols = this.bestAdaptive ? ADAPTIVE_HEADER_SYMBOLS : HEADER_SYMBOLS;
+    this.frame = { t0, corr: m0, gRe, gIm, omega: this.bestOmega, headerSymbols,
+      coding: 'raw', mode: this.bestAdaptive ? 'bpsk' : 'legacy', need: this.needFor(t0, headerSymbols), len: -1 };
     this.state = 'header';
     this.bestS = -1;
     this.bestM = 0;
@@ -356,31 +415,37 @@ export class Demodulator {
 
   private decodeHeader() {
     const f = this.frame!;
-    const r = this.demod(f, HEADER_SYMBOLS);
-    const pn = pnSequence(2 * HEADER_SYMBOLS);
+    const legacy = f.mode === 'legacy';
+    const r = this.demod(f, f.headerSymbols);
+    const pn = pnSequence(r.llr.length);
     const llr = r.llr;
     for (let i = 0; i < llr.length; i++) if (pn[i]) llr[i] = -llr[i];
-    const bits = viterbiDecode(llr, HEADER_INFO_BITS);
+    const bits = viterbiDecode(llr, legacy ? HEADER_INFO_BITS : ADAPTIVE_HEADER_BITS);
     const bytes = bitsToBytes(bits);
     const len = bytes[0];
-    if (crc8([len, 0x5a]) !== bytes[1]) {
+    const format = readFormat(bytes[1]);
+    const mode = legacy ? 'legacy' : format?.mode;
+    const valid = legacy ? crc8([len, 0x5a]) === bytes[1] : crc8(bytes.subarray(0, 2)) === bytes[2];
+    if (!mode || !valid) {
       if (this.o.reportHeaderErrors && f.corr > 0.5) this.emit(f, r, { ok: false, error: 'header' });
       this.state = 'search';
       this.frame = null;
       return;
     }
+    f.mode = mode;
+    f.coding = legacy ? 'raw' : format!.coding;
     f.len = len;
-    f.need = this.needFor(f.t0, HEADER_SYMBOLS + payloadSymbols(len));
+    f.need = this.needFor(f.t0, f.headerSymbols + payloadSymbols(len, mode));
     this.state = 'payload';
     if (this.z.end > f.need) this.decodePayload();
   }
 
   private decodePayload() {
     const f = this.frame!;
-    const nPay = payloadSymbols(f.len);
-    const r = this.demod(f, HEADER_SYMBOLS + nPay);
-    const nh = 2 * HEADER_SYMBOLS;
-    const nb = 2 * nPay;
+    const nPay = payloadSymbols(f.len, f.mode);
+    const r = this.demod(f, f.headerSymbols + nPay);
+    const nh = f.mode === 'legacy' ? 2 * HEADER_SYMBOLS : ADAPTIVE_HEADER_SYMBOLS;
+    const nb = payloadCodedBits(f.len);
     const pn = pnSequence(nh + nb);
     const rx = r.llr.subarray(nh);
     const order = interleaveOrder(nb);
@@ -393,7 +458,7 @@ export class Demodulator {
     const ok = crc16(payload) === c;
     this.emit(f, r, ok ? { ok: true, payload, payloadLen: f.len } : { ok: false, error: 'crc', payloadLen: f.len });
     this.state = 'search';
-    this.nextS = Math.max(this.nextS, Math.floor(f.t0 + (PREAMBLE_LEN + HEADER_SYMBOLS + nPay) * SPS));
+    this.nextS = Math.max(this.nextS, Math.floor(f.t0 + (PREAMBLE_LEN + f.headerSymbols + nPay) * SPS));
     this.frame = null;
   }
 
@@ -403,6 +468,7 @@ export class Demodulator {
     extra: Partial<FrameResult> & { ok: boolean },
   ) {
     this.onFrame?.({
+      mode: f.mode, baud: this.p.baud, coding: f.coding, wireBytes: f.len < 0 ? undefined : f.len,
       snrDb: r.snrDb,
       corr: f.corr,
       level: Math.hypot(f.gRe, f.gIm),
@@ -444,6 +510,8 @@ export class Demodulator {
   /** Equalise + track a frame from its preamble start; returns soft bits for the nAfter symbols following the preamble. */
   private demod(f: FrameCtx, nAfter: number) {
     const N = PREAMBLE_LEN;
+    const legacy = f.mode === 'legacy';
+    const preamble = legacy ? PREAMBLE : ADAPTIVE_PREAMBLE;
     const D = this.o.eqHalfTaps;
     const M = 2 * D + 1;
     const half = SPS / 2;
@@ -458,8 +526,10 @@ export class Demodulator {
     for (let k = 0; k < N; k++) {
       const tk = t0 + k * SPS;
       for (let d = 0; d < M; d++) this.sample(tk + (d - D) * half, x, 2 * d);
-      const pr = PREAMBLE[k] * INV_SQRT2;
-      const pi = pr;
+      const c = Math.cos(k * f.omega);
+      const s = Math.sin(k * f.omega);
+      const pr = preamble[k] * INV_SQRT2 * (c - s);
+      const pi = preamble[k] * INV_SQRT2 * (c + s);
       for (let a = 0; a < M; a++) {
         const xar = x[2 * a];
         const xai = -x[2 * a + 1]; // conj
@@ -492,10 +562,15 @@ export class Demodulator {
 
     // ---- tracking loop ----
     const total = N + nAfter;
-    const llr = new Float32Array(2 * nAfter);
-    const constellation = new Float32Array(2 * nAfter);
+    const headerMode = legacy ? 'qpsk' : 'bpsk';
+    const llr = new Float32Array(f.headerSymbols * BITS_PER_SYMBOL[headerMode] + (nAfter - f.headerSymbols) * BITS_PER_SYMBOL[f.mode]);
+    let bit = 0;
+    // Adaptive captures show only payload symbols, since the header has its own constellation.
+    const plotFrom = !legacy && nAfter > f.headerSymbols ? f.headerSymbols : 0;
+    const plotted = nAfter - plotFrom;
+    const constellation = new Float32Array(2 * plotted);
     let theta = 0;
-    let nu = 0;
+    let nu = f.omega;
     let tau = 0;
     const alpha = 0.06;
     const beta = 0.0015;
@@ -524,11 +599,13 @@ export class Demodulator {
       let ar: number;
       let ai: number;
       if (k < N) {
-        ar = PREAMBLE[k] * INV_SQRT2;
+        ar = preamble[k] * INV_SQRT2;
         ai = ar;
       } else {
-        ar = qr >= 0 ? INV_SQRT2 : -INV_SQRT2;
-        ai = qi >= 0 ? INV_SQRT2 : -INV_SQRT2;
+        const mode = k < N + f.headerSymbols ? headerMode : f.mode;
+        const label = sliceSymbol(qr, qi, mode, llr, bit);
+        bit += BITS_PER_SYMBOL[mode];
+        [ar, ai] = POINTS[mode][label];
       }
       // phase error
       const pe = Math.atan2(qi * ar - qr * ai, qr * ar + qi * ai);
@@ -557,16 +634,14 @@ export class Demodulator {
       }
       prevCr = cr;
       prevCi = ci;
-      if (k >= N) {
-        const j = k - N;
+      if (k >= N + plotFrom) {
+        const j = k - N - plotFrom;
         constellation[2 * j] = qr;
         constellation[2 * j + 1] = qi;
-        llr[2 * j] = qr;
-        llr[2 * j + 1] = qi;
         errAcc += (qr - ar) ** 2 + (qi - ai) ** 2;
       }
     }
-    const sigma2 = Math.max(1e-4, errAcc / Math.max(1, nAfter));
+    const sigma2 = Math.max(1e-4, errAcc / Math.max(1, plotted));
     const scale = (2 * Math.SQRT2) / sigma2;
     for (let i = 0; i < llr.length; i++) llr[i] = Math.max(-50, Math.min(50, llr[i] * scale));
     return {

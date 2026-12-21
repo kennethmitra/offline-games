@@ -1,0 +1,475 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T06:45:22Z",
+  "title": "Design System: Last Light",
+  "extensions": {
+    "colorMeta": {
+      "command-coral": {
+        "role": "primary",
+        "displayName": "Command Coral",
+        "canonical": "#ff9b62",
+        "tonalRamp": [
+          "oklch(15% 0.1400 49.4)",
+          "oklch(26% 0.1400 49.4)",
+          "oklch(37% 0.1400 49.4)",
+          "oklch(48% 0.1400 49.4)",
+          "oklch(60% 0.1400 49.4)",
+          "oklch(72% 0.1400 49.4)",
+          "oklch(84% 0.1400 49.4)",
+          "oklch(95% 0.1400 49.4)"
+        ]
+      },
+      "command-ink": {
+        "role": "neutral",
+        "displayName": "Command Ink",
+        "canonical": "#292e27",
+        "tonalRamp": [
+          "oklch(15% 0.0143 136.7)",
+          "oklch(26% 0.0143 136.7)",
+          "oklch(37% 0.0143 136.7)",
+          "oklch(48% 0.0143 136.7)",
+          "oklch(60% 0.0143 136.7)",
+          "oklch(72% 0.0143 136.7)",
+          "oklch(84% 0.0143 136.7)",
+          "oklch(95% 0.0143 136.7)"
+        ]
+      },
+      "gold": {
+        "role": "secondary",
+        "displayName": "Brass Gold",
+        "canonical": "#f5c370",
+        "tonalRamp": [
+          "oklch(15% 0.1162 78.8)",
+          "oklch(26% 0.1162 78.8)",
+          "oklch(37% 0.1162 78.8)",
+          "oklch(48% 0.1162 78.8)",
+          "oklch(60% 0.1162 78.8)",
+          "oklch(72% 0.1162 78.8)",
+          "oklch(84% 0.1162 78.8)",
+          "oklch(95% 0.1162 78.8)"
+        ]
+      },
+      "course-gold": {
+        "role": "secondary",
+        "displayName": "Course Gold",
+        "canonical": "#ffe2a1",
+        "tonalRamp": [
+          "oklch(15% 0.0882 86.6)",
+          "oklch(26% 0.0882 86.6)",
+          "oklch(37% 0.0882 86.6)",
+          "oklch(48% 0.0882 86.6)",
+          "oklch(60% 0.0882 86.6)",
+          "oklch(72% 0.0882 86.6)",
+          "oklch(84% 0.0882 86.6)",
+          "oklch(95% 0.0882 86.6)"
+        ]
+      },
+      "deep": {
+        "role": "neutral",
+        "displayName": "Deep Teal",
+        "canonical": "#082e36",
+        "tonalRamp": [
+          "oklch(15% 0.0434 215.0)",
+          "oklch(26% 0.0434 215.0)",
+          "oklch(37% 0.0434 215.0)",
+          "oklch(48% 0.0434 215.0)",
+          "oklch(60% 0.0434 215.0)",
+          "oklch(72% 0.0434 215.0)",
+          "oklch(84% 0.0434 215.0)",
+          "oklch(95% 0.0434 215.0)"
+        ]
+      },
+      "order-panel": {
+        "role": "neutral",
+        "displayName": "Order Panel",
+        "canonical": "#153f43",
+        "tonalRamp": [
+          "oklch(15% 0.0463 203.9)",
+          "oklch(26% 0.0463 203.9)",
+          "oklch(37% 0.0463 203.9)",
+          "oklch(48% 0.0463 203.9)",
+          "oklch(60% 0.0463 203.9)",
+          "oklch(72% 0.0463 203.9)",
+          "oklch(84% 0.0463 203.9)",
+          "oklch(95% 0.0463 203.9)"
+        ]
+      },
+      "order-key": {
+        "role": "neutral",
+        "displayName": "Order Key",
+        "canonical": "#234e4e",
+        "tonalRamp": [
+          "oklch(15% 0.0477 195.4)",
+          "oklch(26% 0.0477 195.4)",
+          "oklch(37% 0.0477 195.4)",
+          "oklch(48% 0.0477 195.4)",
+          "oklch(60% 0.0477 195.4)",
+          "oklch(72% 0.0477 195.4)",
+          "oklch(84% 0.0477 195.4)",
+          "oklch(95% 0.0477 195.4)"
+        ]
+      },
+      "selected-key": {
+        "role": "secondary",
+        "displayName": "Pressed Parchment",
+        "canonical": "#ead098",
+        "tonalRamp": [
+          "oklch(15% 0.0780 85.8)",
+          "oklch(26% 0.0780 85.8)",
+          "oklch(37% 0.0780 85.8)",
+          "oklch(48% 0.0780 85.8)",
+          "oklch(60% 0.0780 85.8)",
+          "oklch(72% 0.0780 85.8)",
+          "oklch(84% 0.0780 85.8)",
+          "oklch(95% 0.0780 85.8)"
+        ]
+      },
+      "parchment": {
+        "role": "neutral",
+        "displayName": "Parchment",
+        "canonical": "#f3d9a5",
+        "tonalRamp": [
+          "oklch(15% 0.0731 84.4)",
+          "oklch(26% 0.0731 84.4)",
+          "oklch(37% 0.0731 84.4)",
+          "oklch(48% 0.0731 84.4)",
+          "oklch(60% 0.0731 84.4)",
+          "oklch(72% 0.0731 84.4)",
+          "oklch(84% 0.0731 84.4)",
+          "oklch(95% 0.0731 84.4)"
+        ]
+      },
+      "paper-ink": {
+        "role": "neutral",
+        "displayName": "Paper Ink",
+        "canonical": "#223b38",
+        "tonalRamp": [
+          "oklch(15% 0.0315 186.2)",
+          "oklch(26% 0.0315 186.2)",
+          "oklch(37% 0.0315 186.2)",
+          "oklch(48% 0.0315 186.2)",
+          "oklch(60% 0.0315 186.2)",
+          "oklch(72% 0.0315 186.2)",
+          "oklch(84% 0.0315 186.2)",
+          "oklch(95% 0.0315 186.2)"
+        ]
+      },
+      "cream": {
+        "role": "neutral",
+        "displayName": "Ivory Cream",
+        "canonical": "#fff0c9",
+        "tonalRamp": [
+          "oklch(15% 0.0531 89.5)",
+          "oklch(26% 0.0531 89.5)",
+          "oklch(37% 0.0531 89.5)",
+          "oklch(48% 0.0531 89.5)",
+          "oklch(60% 0.0531 89.5)",
+          "oklch(72% 0.0531 89.5)",
+          "oklch(84% 0.0531 89.5)",
+          "oklch(95% 0.0531 89.5)"
+        ]
+      },
+      "flag-blue": {
+        "role": "tertiary",
+        "displayName": "Blue Flag 1",
+        "canonical": "#65b4ee",
+        "tonalRamp": [
+          "oklch(15% 0.1148 242.3)",
+          "oklch(26% 0.1148 242.3)",
+          "oklch(37% 0.1148 242.3)",
+          "oklch(48% 0.1148 242.3)",
+          "oklch(60% 0.1148 242.3)",
+          "oklch(72% 0.1148 242.3)",
+          "oklch(84% 0.1148 242.3)",
+          "oklch(95% 0.1148 242.3)"
+        ]
+      },
+      "flag-gold": {
+        "role": "tertiary",
+        "displayName": "Gold Flag 2",
+        "canonical": "#f4bc55",
+        "tonalRamp": [
+          "oklch(15% 0.1350 80.1)",
+          "oklch(26% 0.1350 80.1)",
+          "oklch(37% 0.1350 80.1)",
+          "oklch(48% 0.1350 80.1)",
+          "oklch(60% 0.1350 80.1)",
+          "oklch(72% 0.1350 80.1)",
+          "oklch(84% 0.1350 80.1)",
+          "oklch(95% 0.1350 80.1)"
+        ]
+      },
+      "flag-coral": {
+        "role": "tertiary",
+        "displayName": "Coral Flag 3",
+        "canonical": "#fa8467",
+        "tonalRamp": [
+          "oklch(15% 0.1504 34.9)",
+          "oklch(26% 0.1504 34.9)",
+          "oklch(37% 0.1504 34.9)",
+          "oklch(48% 0.1504 34.9)",
+          "oklch(60% 0.1504 34.9)",
+          "oklch(72% 0.1504 34.9)",
+          "oklch(84% 0.1504 34.9)",
+          "oklch(95% 0.1504 34.9)"
+        ]
+      },
+      "flag-jade": {
+        "role": "tertiary",
+        "displayName": "Jade Flag 4",
+        "canonical": "#67c8a6",
+        "tonalRamp": [
+          "oklch(15% 0.1054 168.4)",
+          "oklch(26% 0.1054 168.4)",
+          "oklch(37% 0.1054 168.4)",
+          "oklch(48% 0.1054 168.4)",
+          "oklch(60% 0.1054 168.4)",
+          "oklch(72% 0.1054 168.4)",
+          "oklch(84% 0.1054 168.4)",
+          "oklch(95% 0.1054 168.4)"
+        ]
+      },
+      "flag-violet": {
+        "role": "tertiary",
+        "displayName": "Violet Flag 5",
+        "canonical": "#bb98df",
+        "tonalRamp": [
+          "oklch(15% 0.1068 306.5)",
+          "oklch(26% 0.1068 306.5)",
+          "oklch(37% 0.1068 306.5)",
+          "oklch(48% 0.1068 306.5)",
+          "oklch(60% 0.1068 306.5)",
+          "oklch(72% 0.1068 306.5)",
+          "oklch(84% 0.1068 306.5)",
+          "oklch(95% 0.1068 306.5)"
+        ]
+      },
+      "flag-azure": {
+        "role": "tertiary",
+        "displayName": "Azure Flag 6",
+        "canonical": "#73d8de",
+        "tonalRamp": [
+          "oklch(15% 0.0949 200.6)",
+          "oklch(26% 0.0949 200.6)",
+          "oklch(37% 0.0949 200.6)",
+          "oklch(48% 0.0949 200.6)",
+          "oklch(60% 0.0949 200.6)",
+          "oklch(72% 0.0949 200.6)",
+          "oklch(84% 0.0949 200.6)",
+          "oklch(95% 0.0949 200.6)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Wordmark",
+        "purpose": "The two-line, tilted title on the illustrated cover."
+      },
+      "headline": {
+        "displayName": "Heading",
+        "purpose": "The forward-leaning face used on the bridge, objective, sheets, and reveal."
+      },
+      "title": {
+        "displayName": "Subheading",
+        "purpose": "Condensed headings for stations, crew, and sheet sections."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running instructions, game effects, and explanatory copy."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Station names, secondary resource values, and course metadata."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Standard action keys and outlined controls."
+      },
+      "command": {
+        "displayName": "Primary Command",
+        "purpose": "The main coral command, including Seal orders."
+      }
+    },
+    "shadows": [
+      {
+        "name": "Command bevel",
+        "value": "inset 0 -2px #ad613e, inset 0 1px 0 1px #ffd394, 0 4px 10px rgb(13 28 27 / .22)",
+        "purpose": "Inset edges and a diffuse shadow on the primary coral command."
+      },
+      {
+        "name": "Parchment page",
+        "value": "0 10px 24px rgb(3 28 31 / .3)",
+        "purpose": "Setup and results sit above the sea."
+      },
+      {
+        "name": "Bottom sheet",
+        "value": "0 -10px 35px rgb(3 27 32 / .28)",
+        "purpose": "Separates the modal parchment edge from the dimmed chart."
+      },
+      {
+        "name": "Order rail",
+        "value": "0 -3px 12px rgb(4 30 33 / .26)",
+        "purpose": "A short shadow at the top of the fixed order rail."
+      }
+    ],
+    "motion": [
+      {
+        "name": "Plotted wake",
+        "value": "1.8s linear",
+        "purpose": "Moves the dash offset once when a course is drawn."
+      },
+      {
+        "name": "Beat event ring",
+        "value": "1s ease-out",
+        "purpose": "Settles the ring on the public site where an event occurred."
+      },
+      {
+        "name": "Public sailing",
+        "value": "1s",
+        "purpose": "Moves boats along their reported route upon reveal."
+      },
+      {
+        "name": "Beat interval",
+        "value": "1150ms",
+        "purpose": "Advances from sailing through the four beats to the result. Reduced motion starts at the result."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "Centered sheets · min width",
+        "value": "620px"
+      },
+      {
+        "name": "Split bridge · min width",
+        "value": "740px"
+      },
+      {
+        "name": "Large action keys · min width",
+        "value": "1050px"
+      },
+      {
+        "name": "Compact objective · max height below 740px width",
+        "value": "680px"
+      },
+      {
+        "name": "Crew image · min height on split bridge",
+        "value": "650px"
+      },
+      {
+        "name": "Inline seal rail · max landscape height below 740px width",
+        "value": "430px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary command",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The full-width return command on the crew sheet.",
+      "html": "<button class=\"ds-primary\" type=\"button\"><span>Back to orders</span><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 12h15m-6-6 6 6-6 6\"/></g></svg></button>",
+      "css": ".ds-primary { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; padding: 8px 13px; border: 0; background: transparent; color: inherit; font: 700 19px/1.05 var(--condensed, \"Last Light Condensed\", \"Trebuchet MS\", sans-serif) !important; text-align: center; text-decoration: none; min-height: 51px; border: 1px solid #935132; border-radius: 10px; background: #ff9b62; color: #292e27; box-shadow: inset 0 -2px #ad613e, inset 0 1px 0 1px #ffd394, 0 4px 10px rgb(13 28 27 / .22); font-size: 22px !important; font-weight: 700; width: 100%; cursor: pointer; touch-action: manipulation; }\n.ds-primary svg { margin-left: auto; }\n.ds-primary:hover:enabled { background: #ffac74; }\n.ds-primary:active:enabled { transform: translateY(1px); }\n.ds-primary:disabled { opacity: .48; cursor: default; }\n.ds-primary:focus-visible { outline: 3px solid #0a6b72; outline-offset: 3px; }"
+    },
+    {
+      "name": "Secondary command",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "An outlined action on the parchment reveal.",
+      "html": "<button class=\"ds-secondary\" type=\"button\"><span>Skip to result</span><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m3 6 6 6-6 6m8-12 6 6-6 6m8-12 3 3\"/></g></svg></button>",
+      "css": ".ds-secondary { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; padding: 8px 13px; border: 0; background: transparent; color: inherit; font: 700 19px/1.05 var(--condensed, \"Last Light Condensed\", \"Trebuchet MS\", sans-serif) !important; text-align: center; text-decoration: none; border: 1px solid currentColor; border-radius: 8px; color: inherit; background: transparent; width: 100%; color: var(--paper-ink, #223b38); cursor: pointer; touch-action: manipulation; }\n.ds-secondary svg { margin-left: auto; }\n.ds-secondary:hover { background: rgb(171 136 76 / .12); }\n.ds-secondary:disabled { opacity: .48; cursor: default; }\n.ds-secondary:focus-visible { outline: 3px solid #0a6b72; outline-offset: 3px; }"
+    },
+    {
+      "name": "Captain’s name",
+      "kind": "input",
+      "refersTo": "captain-name",
+      "description": "The labeled nickname field in table setup.",
+      "html": "<label class=\"ds-name\"><span>Captain’s name</span><input maxlength=\"24\" autocomplete=\"nickname\" autocapitalize=\"words\" placeholder=\"Your name\"></label>",
+      "css": ".ds-name { display: block; color: var(--paper-ink, #223b38); }\n.ds-name span { display: block; padding-bottom: 5px; font: 700 23px var(--condensed, \"Last Light Condensed\", \"Trebuchet MS\", sans-serif); }\n.ds-name input { width: 100%; margin-bottom: 17px; min-height: 46px; padding: 8px 11px; border: 1px solid #92784f; border-radius: 5px; background: #ffebbd; color: var(--paper-ink, #223b38); font-size: 16px; box-sizing: border-box; font-family: var(--body, \"Trebuchet MS\", system-ui, sans-serif); caret-color: #a44722; }\n.ds-name input::placeholder { color: #6c6b57; }\n.ds-name input:focus-visible { outline: 3px solid #0a6b72; outline-offset: 3px; }"
+    },
+    {
+      "name": "Chart navigation",
+      "kind": "nav",
+      "refersTo": "chart-navigation",
+      "description": "The public information controls beneath the sea chart.",
+      "html": "<nav class=\"ds-chart-nav\" aria-label=\"Chart information\"><button type=\"button\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7S5 17 2 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></g></svg><span>Ship intel</span></button><button type=\"button\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7 3h10v5c0 5-2 7-5 7s-5-2-5-7V3Zm10 2h4c0 5-1 7-5 7M7 5H3c0 5 2 7 5 7m4 3v4m-5 2h10m-8-2h6\"/></g></svg><span>Fleet standings</span></button></nav>",
+      "css": ".ds-chart-nav { display: flex; align-items: stretch; justify-content: space-around; border-bottom: 1px solid #436360; background: #123b3d; }\n.ds-chart-nav button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; padding: 8px 13px; border: 0; background: transparent; color: inherit; font: 700 19px/1.05 var(--condensed, \"Last Light Condensed\", \"Trebuchet MS\", sans-serif) !important; text-align: center; text-decoration: none; gap: 6px; color: #e7d8a8; font-size: 16px !important; padding: 8px 7px; cursor: pointer; touch-action: manipulation; }\n.ds-chart-nav button:hover { color: #fff0c9; text-decoration: underline; text-underline-offset: 3px; }\n.ds-chart-nav button:focus-visible { outline: 3px solid #fff5c4; outline-offset: 3px; }"
+    },
+    {
+      "name": "Order action keys",
+      "kind": "button",
+      "refersTo": "action-key",
+      "description": "None, Lift, and Jam share one selection. Lift shows the pressed state.",
+      "html": "<div role=\"group\" aria-label=\"Choose your action\" class=\"ds-actions\"><button type=\"button\" aria-pressed=\"false\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"5\" r=\"2.4\"/><path d=\"M12 7.5V21M8 11h8M3 15c1 5 5 6 9 6 5 0 8-2 9-6M3 19v-4h4m10 0h4v4\"/></g></svg><span>None</span></button><button type=\"button\" aria-pressed=\"true\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3h9M12 4v6m-3 0h6m-3 0v4c0 5 7 5 7 0v-1m-5 7c-5 1-9-2-9-6\"/></g></svg><span>Lift</span></button><button type=\"button\" aria-pressed=\"false\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m8 21 4-12 4 12m-6-5h4M6 7c-2 2-2 5 0 7m12-7c2 2 2 5 0 7M3 4c-4 4-4 11 0 14m18-14c4 4 4 11 0 14\"/><circle cx=\"12\" cy=\"8\" r=\"2\"/></g></svg><span>Jam</span></button></div>",
+      "css": ".ds-actions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }\n.ds-actions button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; padding: 8px 13px; border: 0; background: transparent; color: inherit; font: 700 19px/1.05 var(--condensed, \"Last Light Condensed\", \"Trebuchet MS\", sans-serif) !important; text-align: center; text-decoration: none; border: 1px solid #66877b; border-bottom-width: 2px; border-radius: 7px; background: #234e4e; color: #f1e2b5; min-height: 46px; padding: 6px; gap: 5px; font-size: 19px !important; cursor: pointer; touch-action: manipulation; }\n.ds-actions button[aria-pressed=\"true\"] { background: #ead098; border-color: #d8b275; color: #24453e; box-shadow: inset 0 1px rgb(255 244 189 / .7); }\n.ds-actions button:hover:enabled { border-color: #f2cf89; }\n.ds-actions button:disabled { opacity: .48; cursor: default; }\n.ds-actions button:focus-visible { outline: 3px solid #fff5c4; outline-offset: 3px; }"
+    },
+    {
+      "name": "Objective card",
+      "kind": "card",
+      "refersTo": "objective-card",
+      "description": "The opening objective and the next scored card share a single tappable strip.",
+      "html": "<button type=\"button\" class=\"ds-objective\" aria-label=\"View objective cards. Opening waters. Next, Harbor master.\"><span class=\"ds-objective-icon\"><svg width=\"29\" height=\"29\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 21V4c5-4 9 4 15 0l-2 5 2 3c-6 4-10-4-15 0\"/></g></svg></span><span class=\"ds-objective-main\"><strong>Opening waters</strong><span class=\"ds-brief\">Capture an outpost and put its bots to work.</span><span class=\"ds-next\"><b>Next</b> Harbor master · 5 VP <svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 12h15m-6-6 6 6-6 6\"/></g></svg></span></span></button>",
+      "css": ".ds-objective { width: 100%; border: 0; text-align: left; display: flex; align-items: stretch; gap: 9px; padding: 9px 15px 10px 12px; border-block: 1px solid #c39c65; color: #29443d; background: #f1d49b; background-image: linear-gradient(100deg,#f3d9a4,#efd093); font-family: var(--body, \"Trebuchet MS\", system-ui, sans-serif); cursor: pointer; touch-action: manipulation; }\n.ds-objective-icon { display: grid; place-items: center; flex-shrink: 0; width: 39px; color: #86502f; }\n.ds-objective-icon svg { transform: rotate(-6deg); }\n.ds-objective-main { align-self: center; min-width: 0; }\n.ds-objective-main strong { font: 400 clamp(20px, 5vw, 28px)/1.14 var(--display, \"Last Light Display\", Georgia, serif); letter-spacing: -.035em; }\n.ds-brief { display: block; margin-top: 2px; font-size: 13px; line-height: 1.34; color: #354d42; }\n.ds-next { display: block; margin-top: 4px; color: #4f593f; font: 700 15px/1.05 var(--condensed, \"Last Light Condensed\", \"Trebuchet MS\", sans-serif); }\n.ds-next b { margin-right: 4px; color: #765334; }\n.ds-next svg { vertical-align: middle; }\n.ds-objective:focus-visible { outline: 3px solid #fff5c4; outline-offset: 3px; }"
+    },
+    {
+      "name": "Numbered captain flag",
+      "kind": "chip",
+      "refersTo": "captain-flag",
+      "description": "A captain’s seat is readable on the flag at the table.",
+      "html": "<span class=\"ds-flag\" role=\"img\" aria-label=\"Blue, flag 1\"><svg viewBox=\"0 0 39 37\" aria-hidden=\"true\"><path class=\"ds-flag-back\" d=\"M5 2h29v23L20 34 5 25Z\"/><path class=\"ds-flag-face\" d=\"M7 3h25v20L20 31 7 23Z\"/><path class=\"ds-flag-fold\" d=\"M28 4h3v18l-11 7 8-8Z\"/><text x=\"19.5\" y=\"21.5\" text-anchor=\"middle\">1</text></svg></span>",
+      "css": ".ds-flag { display: inline-flex; flex-shrink: 0; width: 32px; height: 34px; --flag: #65b4ee; }\n.ds-flag svg { width: 100%; height: 100%; overflow: visible; }\n.ds-flag-back { fill: #15363b; }\n.ds-flag-face { fill: var(--flag); stroke: #e0b978; stroke-width: .65; }\n.ds-flag-fold { fill: rgb(13 55 58 / .23); }\n.ds-flag text { fill: #173438; font: 700 17px var(--condensed, \"Last Light Condensed\", \"Trebuchet MS\", sans-serif); }"
+    },
+    {
+      "name": "Reveal timeline",
+      "kind": "nav",
+      "refersTo": "beat-key",
+      "description": "Four beat stops and a result flag. The ring selects beat two.",
+      "html": "<div class=\"ds-beats\" role=\"group\" aria-label=\"Reveal timeline\"><button type=\"button\" class=\"ds-reached\" aria-label=\"Show beat 1\" aria-pressed=\"false\"><span>1</span></button><button type=\"button\" class=\"ds-reached\" aria-label=\"Show beat 2\" aria-pressed=\"true\"><span>2</span></button><button type=\"button\" aria-label=\"Show beat 3\" aria-pressed=\"false\"><span>3</span></button><button type=\"button\" aria-label=\"Show beat 4\" aria-pressed=\"false\"><span>4</span></button><button type=\"button\" aria-label=\"Show round result\" aria-pressed=\"false\"><span><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 21V4c5-4 9 4 15 0l-2 5 2 3c-6 4-10-4-15 0\"/></g></svg></span></button></div>",
+      "css": ".ds-beats { position: relative; display: flex; justify-content: space-around; margin: 4px 0 12px; }\n.ds-beats::before { content: \"\"; height: 2px; background: #a9976d; position: absolute; inset: 50% 8% auto; }\n.ds-beats button { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: #465646; cursor: pointer; touch-action: manipulation; }\n.ds-beats button span { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid #a18d62; border-radius: 50%; background: #e5cc98; font: 700 20px var(--condensed, \"Last Light Condensed\", \"Trebuchet MS\", sans-serif); }\n.ds-beats .ds-reached span { color: #f9e5b5; background: #34655c; }\n.ds-beats button[aria-pressed=\"true\"] span { outline: 2px solid #8f6b37; outline-offset: 2px; }\n.ds-beats button:focus-visible { outline: 3px solid #0a6b72; outline-offset: 3px; }"
+    },
+    {
+      "name": "Seal orders rail",
+      "kind": "custom",
+      "refersTo": "order-rail",
+      "description": "The predicted beat and cost remain next to the final order control.",
+      "html": "<div class=\"ds-rail\"><div class=\"ds-preview\"><span class=\"ds-disc\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 6v6l4 2\"/></g></svg></span><div><strong>Beat 2</strong><span>1 energy</span></div></div><button type=\"button\" class=\"ds-seal\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5\" y=\"10\" width=\"14\" height=\"11\" rx=\"2\"/><path d=\"M8 10V7a4 4 0 0 1 8 0v3m-4 4v3\"/></g></svg><span>Seal orders</span></button></div>",
+      "css": ".ds-rail { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px max(14px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-top: 1px solid #709084; background: #0c333b; box-shadow: 0 -3px 12px rgb(4 30 33 / .26); }\n.ds-preview { display: flex; gap: 8px; align-items: center; }\n.ds-disc { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border: 1px solid #6c8a76; border-radius: 50%; color: #edc77e; }\n.ds-preview strong, .ds-preview div > span { display: block; }\n.ds-preview strong { font: 700 21px/1.05 var(--condensed, \"Last Light Condensed\", \"Trebuchet MS\", sans-serif); color: #ffe9b5; }\n.ds-preview div > span { color: #c9cfae; font: 700 15px var(--condensed, \"Last Light Condensed\", \"Trebuchet MS\", sans-serif); }\n.ds-seal { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; padding: 8px 13px; border: 0; background: transparent; color: inherit; font: 700 19px/1.05 var(--condensed, \"Last Light Condensed\", \"Trebuchet MS\", sans-serif) !important; text-align: center; text-decoration: none; min-height: 51px; border: 1px solid #935132; border-radius: 10px; background: #ff9b62; color: #292e27; box-shadow: inset 0 -2px #ad613e, inset 0 1px 0 1px #ffd394, 0 4px 10px rgb(13 28 27 / .22); font-size: 22px !important; font-weight: 700; min-height: 48px; min-width: min(43%, 190px); padding-inline: 16px; cursor: pointer; touch-action: manipulation; }\n.ds-seal:hover:enabled { background: #ffac74; }\n.ds-seal:active:enabled { transform: translateY(1px); }\n.ds-seal:disabled { opacity: .48; cursor: default; }\n.ds-seal:focus-visible { outline: 3px solid #fff5c4; outline-offset: 3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Secret orders at sea",
+    "overview": "Last Light opens like a painted maritime adventure poster. The ivory cutter crosses the foreground under an orange pennant. The Lighthouse beam cuts through the space beneath the title. Keeping the lettering and launch button separate from the painting lets both stay readable as the crop changes.\n\nAt the table, the artwork helps captains play. Roofs mark Home, a gantry marks the Yard, a waterwheel marks the Tidal Station, and the striped Lighthouse anchors the center. The same four illustrations appear on the chart, in site inspection, and during the reveal. Parchment carries information a captain reads. Dark teal holds the controls they operate.",
+    "keyCharacteristics": [
+      "Hand-painted gouache, ink contours, and warm lights against deep water.",
+      "A numbered flag follows each captain through setup, orders, and the reveal.",
+      "A gold wake and a TO pennant identify the plotted course.",
+      "The flagship opens sideways so each crew assignment lines up with a room."
+    ],
+    "rules": [
+      {
+        "name": "The Numbered Flag Rule",
+        "body": "Keep the same number and swatch on a captain’s badge, ownership marks, and public reveal flag. Pair the number with the captain’s name in the reveal key.",
+        "section": "colors"
+      },
+      {
+        "name": "The Seal Orders Rule",
+        "body": "Keep the predicted beat and energy cost beside Seal orders. Leave the home island, its label, and the approach to the destination visible above the fixed portrait rail.",
+        "section": "layout"
+      },
+      {
+        "name": "The Course Rule",
+        "body": "Bow each plotted leg around the island art. Give the gold dashed wake an arrowhead and put the TO pennant beside the destination name.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "Do repeat the four island silhouettes wherever a captain needs to recognize a place.",
+      "Do keep a written course, beat, and cost alongside their visual marks.",
+      "Do update both the station markers and the named roster when the planned crew changes."
+    ],
+    "donts": [
+      "Don't use color alone to identify a captain in the reveal.",
+      "Don't shrink a crowded chart until the islands lose their tap areas.",
+      "Don't expose private orders on the pass-the-phone handoff."
+    ]
+  }
+}

@@ -1,33 +1,29 @@
-/** End-to-end: Chromium with a WAV file as the microphone; checks the lab decodes it. */
+/** Chromium's actual media capture pipeline decodes the WAV written by make-test-wav.ts. */
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
-import { homedir } from 'node:os';
 
-const url = process.argv[2] ?? 'http://localhost:4173/';
-const wav = process.argv[3] ?? '/tmp/modem-test.wav';
-const browser = await chromium.launch({
-  executablePath: `${homedir()}/.cache/ms-playwright/chromium-1259/chrome-linux64/chrome`,
-  args: [
-    '--use-fake-ui-for-media-stream',
-    '--use-fake-device-for-media-stream',
-    `--use-file-for-fake-audio-capture=${wav}`,
-    '--autoplay-policy=no-user-gesture-required',
-  ],
-});
-const page = await browser.newPage();
-const errors: string[] = [];
-page.on('pageerror', (e) => errors.push(String(e)));
-page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await page.goto(url);
-console.log('version label:', await page.textContent('.ver'));
-await page.click('button.big');
-await page.waitForTimeout(9000);
-console.log('diag:', (await page.textContent('.diag'))?.split('\n').slice(0, 2).join(' | '));
-console.log('stats:', await page.textContent('.stats'));
-console.log('log:', (await page.$$eval('.entry', (els) => els.map((e) => e.textContent))).slice(0, 6));
-console.log('frame:', (await page.textContent('.frameinfo'))?.replace(/\n/g, ' | '));
-// self-test button
-await page.click('text=Offline self-test');
-await page.waitForTimeout(500);
-console.log('selftest:', (await page.$$eval('.entry', (els) => els.map((e) => e.textContent)))[0]);
-console.log('errors:', errors);
-await browser.close();
+const entry = new URL(process.argv[2] ?? 'http://localhost:4173/');
+entry.searchParams.set('radio', '1');
+const url = entry.href;
+const wav = resolve(process.argv[3] ?? '/tmp/modem-test.wav');
+const browser = await chromium.launch({ args: [
+  '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream',
+  `--use-file-for-fake-audio-capture=${wav}`, '--mute-audio',
+] });
+try {
+  const page = await browser.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => localStorage.setItem('player.id', String(0xabcd)));
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Host a table' }).click();
+  await page.locator('[data-ui="roster"]').getByText('WAV Mate', { exact: true }).waitFor({ timeout: 40000 });
+  await page.locator('[data-ui="entries"] [data-kind="received"]').filter({ hasText: 'Hello from the microphone' }).waitFor();
+  for (const [message, baud] of [['Adaptive capture at 8-PSK', 600], ['Robust capture at BPSK', 150]] as const) {
+    await page.locator('[data-ui="entries"] [data-kind="received"]').filter({ hasText: message }).waitFor();
+    await page.locator('[data-ui="frame-summary"]').filter({ hasText: baud + ' baud' }).waitFor();
+  }
+  assert.deepEqual(errors, []);
+  console.log('File-backed microphone decoded a call and receipt, a 600-baud 8-PSK message, and a 150-baud BPSK message.');
+} finally { await browser.close(); }

@@ -1,13 +1,12 @@
 {
-  "name": "Sonar Link",
-  "short_name": "Sonar Link",
-  "description": "Offline multiplayer submarine strategy over an acoustic modem",
+  "name": "Last Light",
+  "short_name": "Last Light",
+  "description": "An offline naval strategy game for three to six captains. Plot a course, command your bots and race for the Lighthouse.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#071c2b",
-  "theme_color": "#0b2a3f",
+  "background_color": "#082e36",
+  "theme_color": "#082e36",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

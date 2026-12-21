@@ -3,6 +3,7 @@
  * realistic airtime, overlapping frames on the same channel collide, a
  * transmitting device is deaf, and frames can be randomly lost.
  */
+import { BITS_PER_SYMBOL, profileBaud, type WireMode } from '../modem/params';
 import { Link } from './link';
 
 interface Tx {
@@ -11,7 +12,7 @@ interface Tx {
   start: number;
   end: number;
   frame: Uint8Array;
-  collided: boolean;
+  interferers: Set<SimLink>;
 }
 
 export interface SimOptions {
@@ -21,6 +22,7 @@ export interface SimOptions {
   msPerByte?: number;
   overheadMs?: number;
   rand?: () => number;
+  hears?: (sender: SimLink, receiver: SimLink, channel: number) => boolean;
 }
 
 export class SimAir {
@@ -31,6 +33,7 @@ export class SimAir {
   readonly overheadMs: number;
   private active: Tx[] = [];
   private rand: () => number;
+  private hears: NonNullable<SimOptions['hears']>;
   /** Stats */
   sent = 0;
   collisions = 0;
@@ -41,28 +44,30 @@ export class SimAir {
     this.msPerByte = o.msPerByte ?? 27;
     this.overheadMs = o.overheadMs ?? 520;
     this.rand = o.rand ?? Math.random;
+    this.hears = o.hears ?? (() => true);
   }
   createLink(name = `n${this.links.length}`): SimLink {
     const l = new SimLink(this, name);
     this.links.push(l);
     return l;
   }
-  airtime(bytes: number) {
-    return this.overheadMs + bytes * this.msPerByte;
+  airtime(bytes: number, mode: WireMode = 'legacy') {
+    return (this.overheadMs + (mode === 'legacy' ? 0 : 125) + bytes * this.msPerByte * 2 / BITS_PER_SYMBOL[mode]) * 300 / profileBaud(mode);
   }
   busy(channel: number, except: SimLink): boolean {
     const now = Date.now();
     // carrier sense only works after ~150 ms of a frame (detection latency)
-    return this.active.some((t) => t.channel === channel && t.from !== except && now >= t.start + 150 && now < t.end);
+    return except.listening.has(channel) && this.active.some(t => t.channel === channel && t.from !== except
+      && this.hears(t.from, except, channel) && now >= t.start + 150 && now < t.end);
   }
-  transmit(from: SimLink, frame: Uint8Array, channel: number): Promise<void> {
+  transmit(from: SimLink, frame: Uint8Array, channel: number, mode: WireMode = 'legacy'): Promise<void> {
     const start = Date.now();
-    const dur = this.airtime(frame.length);
-    const tx: Tx = { from, channel, start, end: start + dur, frame, collided: false };
+    const dur = this.airtime(frame.length, mode);
+    const tx: Tx = { from, channel, start, end: start + dur, frame, interferers: new Set() };
     for (const t of this.active) {
       if (t.channel === channel && t.end > start) {
-        t.collided = true;
-        tx.collided = true;
+        t.interferers.add(from);
+        tx.interferers.add(t.from);
       }
     }
     this.active.push(tx);
@@ -70,19 +75,24 @@ export class SimAir {
     return new Promise((resolve) => {
       setTimeout(() => {
         this.active = this.active.filter((t) => t !== tx);
-        if (tx.collided) this.collisions++;
+        let collided = false;
         for (const l of this.links) {
-          if (l === from || !l.listening.has(channel) || tx.collided) continue;
+          if (l === from || !l.listening.has(channel) || !this.hears(from, l, channel)) continue;
           // receiver was transmitting at any point during this frame -> deaf
           if (l.txUntil > tx.start || l.transmitting) continue;
+          if ([...tx.interferers].some(other => this.hears(other, l, channel))) {
+            collided = true;
+            continue;
+          }
           if (this.rand() < this.lossRate) {
             this.lost++;
             continue;
           }
           const copy = tx.frame.slice();
           // small decode latency
-          setTimeout(() => l.onFrame?.(copy, channel), 30);
+          setTimeout(() => l.onFrame?.(copy, channel, mode), 30);
         }
+        if (collided) this.collisions++;
         resolve();
       }, dur);
     });
@@ -91,7 +101,7 @@ export class SimAir {
 
 export class SimLink implements Link {
   readonly mtu = 255;
-  onFrame: ((frame: Uint8Array, channel: number) => void) | null = null;
+  onFrame: Link['onFrame'] = null;
   listening = new Set<number>();
   transmitting = false;
   txUntil = 0;
@@ -103,11 +113,13 @@ export class SimLink implements Link {
   get numChannels() {
     return this.air.numChannels;
   }
-  async send(frame: Uint8Array, channel: number): Promise<void> {
+  async send(frame: Uint8Array, channel: number, onStart?: (durationMs: number) => void, mode: WireMode = 'legacy'): Promise<void> {
     if (this.transmitting) throw new Error(`${this.name}: already transmitting`);
     this.transmitting = true;
     try {
-      await this.air.transmit(this, frame, channel);
+      const playing = this.air.transmit(this, frame, channel, mode);
+      onStart?.(this.airtimeMs(frame.length, mode));
+      await playing;
     } finally {
       this.transmitting = false;
       this.txUntil = Date.now();
@@ -119,7 +131,7 @@ export class SimLink implements Link {
   isBusy(channel: number): boolean {
     return this.air.busy(channel, this);
   }
-  airtimeMs(bytes: number): number {
-    return this.air.airtime(bytes);
+  airtimeMs(bytes: number, mode?: WireMode): number {
+    return this.air.airtime(bytes, mode);
   }
 }

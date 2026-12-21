@@ -7,7 +7,9 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "deploy": "npm run build && rsync -a --delete dist/ site/"
+    "deploy": "npm run build && rsync -a --delete dist/ site/",
+    "preview": "vite preview --host",
+    "test:browser": "tsx scripts/e2e-smoke.ts && tsx scripts/make-test-wav.ts && tsx scripts/e2e-fake-mic.ts && tsx scripts/e2e-game.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
@@ -16,5 +18,8 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@hpcc-js/wasm-zstd": "1.19.1"
   }
 }

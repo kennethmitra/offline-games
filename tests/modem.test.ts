@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { convEncode, viterbiDecode, PREAMBLE } from '../src/modem/codec';
 import { Demodulator, FrameResult } from '../src/modem/demodulator';
 import { modulate } from '../src/modem/modulator';
-import { DEFAULT_PARAMS, ModemParams, frameDurationSec } from '../src/modem/params';
+import { DATA_MODES, DEFAULT_PARAMS, ModemParams, frameDurationSec } from '../src/modem/params';
 import { addNoise, bandpass, concat, multipath, resample, reverb, rng, silence } from './channel';
 
 function randomPayload(n: number, seed: number): Uint8Array {
@@ -49,6 +49,20 @@ describe('codec', () => {
 });
 
 describe('modem loopback', () => {
+  it.each(DATA_MODES)('self-describes %s and decodes across sample clocks and payload lengths', mode => {
+    for (const n of [0, 1, 17, 73, 255]) {
+      const pay = randomPayload(n, n + 90);
+      const wave = modulate(pay, 44100, DEFAULT_PARAMS, mode);
+      expect(Math.abs(wave.length / 44100 - frameDurationSec(n, DEFAULT_PARAMS, mode))).toBeLessThan(0.004);
+      const rx = resample(wave, 48000 / 44100 * (1 + 90e-6));
+      const echo = multipath(rx, 48000, [[0.002, 0.18]]);
+      const signal = concat(silence(48000, .2), echo, silence(48000, .1));
+      const frames = okFrames(receive(addNoise(signal, 12, n + 7), 48000));
+      expect(frames.map(f => f.mode), `${mode}, ${n} bytes`).toEqual([mode]);
+      expect(frames[0].payload).toEqual(pay);
+    }
+  });
+
   it('clean channel, several payload sizes', () => {
     for (const n of [0, 1, 7, 32, 120, 255]) {
       const pay = randomPayload(n, n + 1);
@@ -63,7 +77,8 @@ describe('modem loopback', () => {
     const pay = randomPayload(60, 11);
     let sig = modulate(pay, 44100, DEFAULT_PARAMS);
     sig = resample(sig, (48000 / 44100) * (1 + 150e-6));
-    sig = bandpass(sig, 48000, 400, 6000);
+    // Exercise the upper-band roll-off of the acoustic route.
+    sig = bandpass(sig, 48000, 400, 16000);
     sig = multipath(sig, 48000, [
       [0.0025, -0.5],
       [0.006, 0.3],
@@ -108,10 +123,10 @@ describe('modem loopback', () => {
     expect(okFrames(frames).length).toBe(0);
   });
 
-  it('other parameter sets work (250 baud @ 1200 Hz, 500 baud @ 1800 Hz)', () => {
+  it('other high-band parameter sets work at 250 and 500 baud', () => {
     for (const p of [
-      { ...DEFAULT_PARAMS, baud: 250, carrierHz: 1200 },
-      { ...DEFAULT_PARAMS, baud: 500, carrierHz: 1800 },
+      { ...DEFAULT_PARAMS, baud: 250, carrierHz: 16500 },
+      { ...DEFAULT_PARAMS, baud: 500, carrierHz: 19000 },
     ]) {
       const pay = randomPayload(50, p.baud);
       let sig = modulate(pay, 48000, p);
@@ -148,5 +163,5 @@ describe('modem sensitivity sweep (informational)', () => {
       rows.push(`${snr} dB: ${ok}/${trials}`);
     }
     console.log('wideband SNR sweep:', rows.join(' | '));
-  });
+  }, 30000);
 });

@@ -1,6 +1,6 @@
 /** Four Fathoms: gravity four-in-a-row. Pure, deterministic; plugs into the Session layer. */
-import { fnv1a } from '../../net/bits';
-import type { Player, SessionGame } from '../../net/session';
+import { fnv1a } from '../state-hash';
+import type { Player, SessionGame } from '../contract';
 
 export const GAME_ID_FOUR = 1;
 export const COLS = 7;

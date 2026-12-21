@@ -38,17 +38,22 @@ async function settle(ms: number) {
 describe('packets', () => {
   it('round-trips every packet type', () => {
     const pk = [
-      { type: T.Join, session: 0, src: 15, nonce: 4242, gameId: 1, name: 'Zoë 🐙' },
-      { type: T.Welcome, session: 77, src: 0, nonce: 4242, slot: 3, gameId: 1, logLen: 12 },
+      { type: T.Join, session: 0, src: 15, playerId: 4242, gameId: 1, name: 'Zoë 🐙' },
+      { type: T.Welcome, session: 77, src: 0, playerId: 4242, slot: 3, gameId: 1, logLen: 12 },
       { type: T.Propose, session: 77, src: 3, pseq: 9, have: 11, data: Uint8Array.of(1, 2, 3) },
       { type: T.Log, session: 77, src: 0, hash: 0xdeadbeef, entries: [{ index: 5, slot: 2, pseq: 1, data: Uint8Array.of(9) }, { index: 6, slot: 0, pseq: 4, data: new Uint8Array(0) }] },
-      { type: T.Ack, session: 77, src: 2, have: 6 },
+      { type: T.Ack, session: 77, src: 2, have: 6, profile: 5 },
+      { type: T.Sealed, session: 77, src: 0, target: 5, pseq: 6, turn: 4, mask: 33, profile: 2, channel: 5 },
+      { type: T.Ack, session: 77, src: 2, have: 12345, profile: 6 },
       { type: T.SyncReq, session: 77, src: 2, have: 0xffff },
       { type: T.Reject, session: 77, src: 0, pseq: 9, code: 2 },
+      { type: T.Reject, session: 77, src: 0, pseq: 9, code: 2, target: 3 },
+      { type: T.Join, session: 0, src: 15, playerId: 124, gameId: 9, name: 'Sailor', adaptive: true },
+      { type: T.Welcome, session: 77, src: 0, playerId: 124, slot: 1, gameId: 9, logLen: 2, adaptive: true },
     ] as const;
     for (const p of pk) expect(decodePacket(encodePacket(p as never))).toEqual(p);
     expect(decodePacket(Uint8Array.of(0x54, 1, 2, 3))).toBeNull(); // Modem Lab test frame
-    expect(encodePacket({ type: T.Ack, session: 1, src: 1, have: 3 }).length).toBe(5);
+    expect(encodePacket({ type: T.Ack, session: 1, src: 1, have: 3, profile: 5 }).length).toBe(5);
   });
 });
 
@@ -124,7 +129,7 @@ describe('session over simulated air', () => {
     console.log(`list: ${air.sent} frames, ${air.lost} lost, ${air.collisions} collisions`);
   });
 
-  it('recovers from a desync and from a client reload (rejoin by nonce)', async () => {
+  it('recovers from a desync and from a client reload (rejoin by player ID)', async () => {
     const air = new SimAir({ lossRate: 0, rand: rng(3) });
     const hostGame = new ListGame();
     const host = new HostSession(air.createLink('host'), hostGame, { gameId: 9, name: 'H', maxPlayers: 2 });
@@ -144,14 +149,24 @@ describe('session over simulated air', () => {
     host.submit(Uint8Array.of(50));
     await settle(60000);
     expect(g1.items).toEqual(hostGame.items);
-    // "reload": brand new session object + empty game, same nonce
+    const firstInput = c1.submit(Uint8Array.of(71));
+    await settle(30000);
+    expect((await firstInput).ok).toBe(true);
+    c1.close();
+    // "reload": brand new session object + empty game, same player ID
     const g2 = new ListGame();
     const c2 = new ClientSession(link, g2, { gameId: 9, name: 'C' });
-    const j2 = c2.join(c1.nonce);
+    const j2 = c2.join(c1.playerId);
     await settle(60000);
     expect(await j2).toBe(true);
     expect(c2.slot).toBe(c1.slot);
     expect(g2.items).toEqual(hostGame.items);
+    const nextInput = c2.submit(Uint8Array.of(72));
+    await settle(30000);
+    expect((await nextInput).ok).toBe(true);
+    expect(g2.items.slice(-2)).toEqual([1071, 1072]);
+    expect(hostGame.items).toEqual(g2.items);
+    c2.close(); host.close();
   });
 });
 

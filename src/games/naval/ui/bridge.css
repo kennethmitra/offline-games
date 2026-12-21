@@ -64,7 +64,7 @@
 .ll-small-key:hover:enabled, .ll-action-key:hover:enabled { border-color: #f2cf89; }
 .ll-action-heading { padding: 9px 0 4px; }
 .ll-action-heading > span { color: #bfd1be; font: 700 14px var(--condensed); }
-.ll-action-choices { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.ll-action-choices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
 .ll-action-key { min-height: 46px; padding: 6px; gap: 5px; font-size: 19px !important; }
 .ll-action-key .ll-icon { width: 18px; height: 18px; }
 .ll-target { width: 100%; justify-content: flex-start; gap: 8px; padding-inline: 2px; color: #f3d8a1; font-size: 17px !important; }
@@ -219,10 +219,15 @@
   .ll-captain-id h1 { font-size: 20px; }
   .ll-objective { padding: 4px 10px; gap: 6px; }
   .ll-objective-icon { width: 31px; }
-  .ll-objective .ll-card-brief { display: none; }
+  .ll-objective:not(.ll-opening) .ll-card-brief { display: none; }
   .ll-objective-main .ll-next-card { margin-top: 2px; }
 }
 @media (max-height: 430px) and (orientation: landscape) and (max-width: 739px) {
   .ll-bridge { padding-bottom: 0; }
   .ll-order-rail { position: static; margin-top: 5px; }
 }
+
+.ll-deck-slots { display: grid; gap: 5px; margin-block: 10px; }
+.ll-deck-slots [aria-pressed="true"] { border-color: #267367; background: #d6e4cb; }
+.ll-build-sheet .ll-segments { margin-block: 12px; }
+.ll-segments .ll-button { min-height: 44px; }

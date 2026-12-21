@@ -16,7 +16,7 @@ beforeAll(async () => { codec = await loadPayloadCodec(); });
 
 function openingFleet() {
   const game = new NavalGame();
-  game.start(['Blue', 'Gold', 'Coral', 'Jade', 'Violet', 'Azure'].map((name, slot) => ({ name, slot })), { seed: 7 });
+  game.start(['Blue', 'Gold', 'Coral', 'Jade'].map((name, slot) => ({ name, slot })), { seed: 7 });
   const orders = game.ships.map(ship => encodeOrder(game.suggest(ship.slot)));
   const proposal = encodePacket({ type: T.Propose, session: 212, src: 1, pseq: 3, have: 0, data: orders[1] });
   const data = Uint8Array.of(2, 1, ...orders.flatMap(bytes => [...bytes]));
@@ -24,7 +24,7 @@ function openingFleet() {
   return [orders[0], proposal, reveal];
 }
 
-it('actually shortens a first order, an acoustic proposal and a six-seat reveal, without a codec prefix', () => {
+it('actually shortens a first order, an acoustic proposal and a four-seat reveal, without a codec prefix', () => {
   for (const input of openingFleet()) {
     const { coding, bytes } = codec.pack(input);
     expect(coding).toBe('codebook');

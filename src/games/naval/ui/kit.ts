@@ -3,7 +3,7 @@ import type { Order, Ship } from '../model';
 import { captainName } from '../model';
 import { icon } from './symbols';
 
-export const flagColors = ['#65b4ee', '#f4bc55', '#fa8467', '#67c8a6', '#bb98df', '#73d8de'];
+export const flagColors = ['#65b4ee', '#f4bc55', '#fa8467', '#67c8a6'];
 export const safe = (value: string | number): string => String(value).replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 

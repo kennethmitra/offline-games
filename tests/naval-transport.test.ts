@@ -26,12 +26,12 @@ const noRadio: OpenRoom = async () => { throw new Error('Pass-and-play opened a 
 const config = { seed:12345, bonusSeats:[1] };
 
 const tableChannels = gameCarriers(18_500).length;
-it.each([1, tableChannels].flatMap(channels => [3, 4, 5, 6].map(n => ({ channels, n }))))(
+it.each([1, tableChannels].map(channels => ({ channels, n:CAPTAINS.length })))(
   'plays eight rounds with $n phones on $channels channels through loss with no guest-to-guest audio', async ({ n, channels }) => {
   const air = new SimAir({numChannels:channels,lossRate:0.08,overheadMs:140,msPerByte:7,rand:Math.random,
     hears:(from,to) => from.name === 'host' || to.name === 'host'});
   const games = Array.from({length:n},()=>new NavalGame());
-  const host = new HostSession(air.createLink('host'),new NavalAdapter(games[0]),{name:CAPTAINS[0],gameId:NAVAL_GAME_ID,maxPlayers:6});
+  const host = new HostSession(air.createLink('host'),new NavalAdapter(games[0]),{name:CAPTAINS[0],gameId:NAVAL_GAME_ID,maxPlayers:4});
   host.openLobby();
   const crew:ClientSession[] = [];
   for(let i=1;i<n;i++) {
@@ -39,7 +39,7 @@ it.each([1, tableChannels].flatMap(channels => [3, 4, 5, 6].map(n => ({ channels
     const join = client.join(100+i); await advance(70_000); expect(await join).toBe(true); crew.push(client);
   }
   host.startGame(encodeConfig(config)); await advance(120_000);
-  const local = new GameController(noRadio); local.local(n,config);
+  const local = new GameController(noRadio); local.local(config);
   for(let round=1; round<=8; round++) {
     const orders = games.map((g,slot)=>g.suggest(slot));
     if (round>1) orders[0].build='bot';
@@ -59,19 +59,25 @@ it.each([1, tableChannels].flatMap(channels => [3, 4, 5, 6].map(n => ({ channels
   host.close(); crew.forEach(c=>c.close());
 }, 30_000);
 
-it('admits five hidden guests, receives five overlapping orders and recovers two blocked uplinks on the table carrier', async () => {
+it('admits three hidden guests, receives three overlapping orders and recovers two blocked uplinks on the table carrier', async () => {
   const blocked = new Set<string>();
   const air = new SimAir({ numChannels: tableChannels, overheadMs: 180, msPerByte: 8, hears: (from, to, ch) =>
     from.name === 'host' || (to.name === 'host' && (ch === 0 || !blocked.has(from.name))) });
-  const games = Array.from({ length: 6 }, () => new NavalGame());
-  const host = new HostSession(air.createLink('host'), new NavalAdapter(games[0]), { name:'Host', gameId:NAVAL_GAME_ID, maxPlayers:6 });
+  const games = Array.from({ length: 4 }, () => new NavalGame());
+  const host = new HostSession(air.createLink('host'), new NavalAdapter(games[0]), { name:'Host', gameId:NAVAL_GAME_ID, maxPlayers:4 });
   host.openLobby();
   const crew = games.slice(1).map((g, i) => new ClientSession(air.createLink(String(i)), new NavalAdapter(g),
     { name:CAPTAINS[i + 1], gameId:NAVAL_GAME_ID }));
   const joins = crew.map((c, i) => c.join(1000 + i));
   await advance(100_000);
-  expect(await Promise.all(joins)).toEqual(Array(5).fill(true));
-  expect(new Set(crew.map(c => c.myChannel))).toEqual(new Set([1, 2, 3, 4, 5]));
+  expect(await Promise.all(joins)).toEqual(Array(3).fill(true));
+  expect(new Set(crew.map(c => c.myChannel))).toEqual(new Set([1, 2, 3]));
+  const extra = new ClientSession(air.createLink('extra'),new NavalAdapter(new NavalGame()),{name:'Extra',gameId:NAVAL_GAME_ID});
+  const fifth = extra.join(2000);
+  await advance(60_000);
+  expect(await fifth).toBe(false);
+  expect(host.lobbyPlayers).toHaveLength(4);
+  extra.close();
   host.startGame(encodeConfig(config));
   await advance(20_000);
 
@@ -84,19 +90,19 @@ it('admits five hidden guests, receives five overlapping orders and recovers two
   });
   for (const round of [1, 2]) {
     bursts.length = 0;
-    if (round === 2) { blocked.add('1'); blocked.add('4'); }
+    if (round === 2) { blocked.add('1'); blocked.add('2'); }
     const seals = crew.map((c, i) => c.submit(encodeOrder(games[i + 1].suggest(c.slot))));
     expect(host.submit(encodeOrder(games[0].suggest(0)))).toBe(0);
     await advance(180_000);
-    expect(await Promise.all(seals)).toEqual(Array(5).fill({ ok:true }));
+    expect(await Promise.all(seals)).toEqual(Array(3).fill({ ok:true }));
     expect(host.log.length).toBe(round + 1);
     for (const g of games) expect(g.hash()).toBe(games[0].hash());
     if (round === 1) {
-      expect(bursts).toHaveLength(5);
-      expect(new Set(bursts.map(b => b.ch)).size).toBe(5);
+      expect(bursts).toHaveLength(3);
+      expect(new Set(bursts.map(b => b.ch)).size).toBe(3);
       expect(Math.max(...bursts.map(b => b.start))).toBeLessThan(Math.min(...bursts.map(b => b.end)));
     } else {
-      for (const i of [1, 4]) {
+      for (const i of [1, 2]) {
         expect(bursts.filter(b => b.seat === crew[i].slot).map(b => b.ch)).toEqual([crew[i].myChannel, crew[i].myChannel, 0]);
       }
     }
@@ -108,12 +114,13 @@ it('admits five hidden guests, receives five overlapping orders and recovers two
 it('reveals only when every seat is sealed, recovers a lost receipt and recent reveal, and accepts agreed standby', async () => {
   const air = new SimAir({numChannels:1,overheadMs:100,msPerByte:4});
   const ha=air.createLink('host'),ca=air.createLink('active'),cb=air.createLink('away');
-  const games = [new NavalGame(), new NavalGame(), new NavalGame()];
-  const host = new HostSession(ha,new NavalAdapter(games[0]),{name:'A',gameId:35,maxPlayers:6});
-  const a = new ClientSession(ca,new NavalAdapter(games[1]),{name:'B',gameId:35});
-  const b = new ClientSession(cb,new NavalAdapter(games[2]),{name:'C',gameId:35});
+  const games = Array.from({length:4},()=>new NavalGame());
+  const host = new HostSession(ha,new NavalAdapter(games[0]),{name:'A',gameId:NAVAL_GAME_ID,maxPlayers:4});
+  const a = new ClientSession(ca,new NavalAdapter(games[1]),{name:'B',gameId:NAVAL_GAME_ID});
+  const b = new ClientSession(cb,new NavalAdapter(games[2]),{name:'C',gameId:NAVAL_GAME_ID});
   host.openLobby();
-  for (const [i,c] of [a,b].entries()) { const join=c.join(i+90); await advance(30_000); expect(await join).toBe(true); }
+  const fourth=new ClientSession(air.createLink('fourth'),new NavalAdapter(games[3]),{name:'D',gameId:NAVAL_GAME_ID});
+  for (const [i,c] of [a,b,fourth].entries()) { const join=c.join(i+90); await advance(30_000); expect(await join).toBe(true); }
   host.startGame(encodeConfig(config)); await advance(60_000);
   const oldHash = games[0].hash();
   const received = ca.onFrame!;
@@ -131,15 +138,16 @@ it('reveals only when every seat is sealed, recovers a lost receipt and recent r
   expect(host.locked).toEqual([0,1]); expect(host.log).toHaveLength(1);
   expect(games.every(g=>g.hash()===oldHash)).toBe(true);
   expect(host.standIn(1,encodeOrder(games[0].idle(1)))).toBe(false);
+  const last=fourth.submit(encodeOrder(games[3].suggest(3)));await advance(100_000);await last;
   expect(host.standIn(2,encodeOrder(games[0].idle(2)))).toBe(true);
   await advance(180_000);
   expect(lostReveal).toBe(true); expect(games.every(g=>g.reports.length===1 && g.hash()===games[0].hash())).toBe(true);
-  host.close(); a.close(); b.close();
+  host.close(); a.close(); b.close(); fourth.close();
 });
 
 it('restores a shared phone behind its privacy curtain and preserves the pending seats', async () => {
   const save=storage(), original=new GameController(noRadio,save);
-  original.local(4,config);
+  original.local(config);
   original.ready(); await original.submit(original.game.suggest(0)); await original.close();
   const restored=new GameController(noRadio,save);
   expect(restored.state).toMatchObject({seat:1,handoff:true,locked:[0],restored:true});
@@ -156,11 +164,14 @@ it('recognizes IDs across duplicate names, a host rename and a guest rejoining w
     openSessionRoom(air.createLink(String(id)),role,name,game,options,change,async()=>{},id));
   const bridge=phone(0xff003333), wren=phone(0xbb003333);
   let host=new GameController(bridge,save), b=new GameController(wren);
-  const c=new GameController(phone(0xcc003333));
-  await host.host('Bridge'); await b.join('Alex'); await advance(60_000); await c.join('Alex'); await advance(60_000);
-  expect(host.state.players.map(p=>p.name)).toEqual(['Bridge','Alex','Alex']);
+  const c=new GameController(phone(0xcc003333)), d=new GameController(phone(0xdd003333));
+  await host.host('Bridge','trader'); await b.join('Alex','tug'); await advance(60_000); await c.join('Alex','cutter'); await advance(60_000);
+  host.start(config);expect(host.game.ships).toHaveLength(0);
+  await d.join('Mako','gunboat');await advance(60_000);
+  expect(host.state.players.map(p=>p.name)).toEqual(['Bridge','Alex','Alex','Mako']);
   expect([b.state.seat,c.state.seat]).toEqual([1,2]);
   host.start(config); await advance(60_000);
+  for(const captain of [host,b,c,d]) expect(captain.game.ships.map(s=>s.hull)).toEqual(['trader','tug','cutter','gunboat']);
   const input=b.submit(b.game.suggest(1)); await advance(100_000); await input;
   expect(host.state.locked).toEqual([1]);
   await host.close(); await b.close(); host=new GameController(bridge,save); b=new GameController(wren);
@@ -168,12 +179,13 @@ it('recognizes IDs across duplicate names, a host rename and a guest rejoining w
   await impostor.resumeHost('Bridge'); expect(impostor.state.kind).toBe('setup');
   expect(host.state.resumeHost).toBe(true); await host.resumeHost('Admiral'); await b.join('Ren'); await advance(160_000);
   expect(b.state.seat).toBe(1);
-  for(const captain of [host,b,c]) expect(captain.game.ships.map(s=>s.name)).toEqual(['Admiral','Ren','Alex']);
+  for(const captain of [host,b,c,d]) expect(captain.game.ships.map(s=>s.name)).toEqual(['Admiral','Ren','Alex','Mako']);
+  for(const captain of [host,b,c,d]) expect(captain.game.ships.map(s=>s.hull)).toEqual(['trader','tug','cutter','gunboat']);
   expect(host.state.locked).toEqual([1]); expect(b.state.locked).toContain(1);
   expect(b.game.seed).toBe(config.seed);
-  await host.submit(host.game.suggest(0)); const last=c.submit(c.game.suggest(2)); await advance(200_000); await last;
+  await host.submit(host.game.suggest(0)); const last=Promise.all([c.submit(c.game.suggest(2)),d.submit(d.game.suggest(3))]); await advance(200_000); await last;
   expect([host.game.round,b.game.round,c.game.round]).toEqual([2,2,2]);
   expect(b.game.hash()).toBe(host.game.hash()); expect(c.game.hash()).toBe(host.game.hash());
-  await host.restart(); await b.close(); await c.close();
+  await host.restart(); await b.close(); await c.close(); await d.close();
   expect(new GameController(bridge,save).state.resumeHost).toBe(false);
 });

@@ -1,34 +1,34 @@
 import type { GameController } from '../controller';
 import { playerNameError } from '../../../player';
 import { loadPlayerName, savePlayerName, saveString } from '../../../settings';
-import type { Build, Order, RoundReport } from '../model';
+import { HULLS, ROOMS, SLOTS, MODULE_IDS, type ChartId, type Hull, type Order, type RoundReport, type DeckSlot, type Room, type ModuleId } from '../model';
 import { chartKey, fleetIntel, nextStops, routeList, siteIntel, type ChartMode } from './chart';
 import { fieldGuide } from './guide';
 import { audioCheck, button, sheet, shipFor, siteName } from './kit';
 import { awayCaptains, crewAndBuild, crewBounds, objectiveCards, plan, targetList } from './orders';
 import { finalScreen, publicReport, revealGate, revealScreen, standings } from './reveal';
-import { handoff, initialSetup, lobby, localNameFields, sealedWait, setupScreen, titleScreen } from './setup';
+import { chartPicker, handoff, hullPicker, initialSetup, lobby, localNameFields, sealedWait, setupScreen, titleScreen } from './setup';
 import { symbolBank } from './symbols';
 import './base.css';
 import './bridge.css';
 import './chart.css';
 
-type Panel = 'guide'|'menu'|'leave'|'intel'|'standings'|'last-report'|'chart-key'|'routes'|'site'|'crew-build'|'jam-target'|'away'|'objectives'|'local-names';
+type Panel = 'guide'|'menu'|'leave'|'intel'|'standings'|'last-report'|'chart-key'|'routes'|'site'|'crew-build'|'fire-target'|'away'|'objectives'|'local-names'|'hull'|'charts';
 type FocusRef = {action:string;value?:string};
 
 export function mountGame(root:HTMLElement,controller:GameController): () => void {
   const {game}=controller;
   const setup=initialSetup();
   let panel: Panel|null=null, inspectedSite=0;
-  let draft: Order|null=null, draftKey='', chartMode:ChartMode='sail', boosting=false, suggested=false;
+  let draft: Order|null=null, draftKey='', chartMode:ChartMode='sail', boosting=false, zoomed=false, suggested=false;
   let reportTurn=0, step=0, timer=0, playing=false;
   let surface='', lastMarkup='', returnFocus:FocusRef|null=null, disposed=false;
-  let scrollMap=0;
+  let hullSeat=0, moduleSlot:DeckSlot='fore', fireTarget:number|null=null;
   const seen=new Map<string,number>();
   root.innerHTML=`<div class="ll-game">${symbolBank()}<div class="ll-stage"></div></div>`;
   const stage=root.querySelector<HTMLElement>('.ll-stage')!;
 
-  function seenKey(seat:number) { return 'last-light.seen.'+game.seed+'.'+controller.state.kind+'.'+seat; }
+  function seenKey(seat:number) { return 'last-light.seen.5.'+game.seed+'.'+controller.state.kind+'.'+seat; }
   function seenTurn(seat:number) {
     const key=seenKey(seat);
     if(!seen.has(key)) {
@@ -64,7 +64,7 @@ export function mountGame(root:HTMLElement,controller:GameController): () => voi
   function ensureDraft(seat:number) {
     const key=[game.seed,game.turn,seat].join('/');
     if(draftKey!==key || !draft) {
-      draftKey=key; draft=game.idle(seat); chartMode='sail'; boosting=false; suggested=false; scrollMap=0;
+      draftKey=key; draft=game.idle(seat); chartMode='sail'; boosting=false; zoomed=false; suggested=false;
     }
     return draft;
   }
@@ -95,6 +95,8 @@ export function mountGame(root:HTMLElement,controller:GameController): () => voi
   function panelMarkup(seat:number|null):string {
     const latest=game.reports.at(-1);
     switch(panel) {
+      case 'hull': return sheet('Choose a flagship',hullPicker(setup.hulls[hullSeat]));
+      case 'charts': return sheet('Choose charts',chartPicker(setup));
       case 'guide': return sheet('How to play',fieldGuide(),true);
       case 'local-names': return sheet('Player names',localNameFields(setup));
       case 'menu': return sheet('Voyage menu',menu());
@@ -102,13 +104,13 @@ export function mountGame(root:HTMLElement,controller:GameController): () => voi
         ${button('close-sheet','Keep playing',{style:'ll-primary ll-full'})}${button('new-game','Leave voyage',{style:'ll-secondary ll-full'})}`);
       case 'standings': return sheet('Fleet standings',standings(game));
       case 'last-report': return latest ? sheet('Round log',publicReport(game,latest),true) : '';
-      case 'chart-key': return sheet('Chart key',chartKey());
+      case 'chart-key': return sheet('Chart key',chartKey(game));
       case 'objectives': return sheet('Objective cards',objectiveCards(game));
       case 'away': return sheet('An absent captain',awayCaptains(controller));
       case 'intel': return seat!==null ? sheet('Ship intel',fleetIntel(game,seat)) : '';
       case 'site': return seat!==null ? sheet(siteName(game,inspectedSite),siteIntel(game,seat,inspectedSite)) : '';
-      case 'jam-target': return seat!==null && draft ? sheet('Choose a rival',targetList(game,seat,draft)) : '';
-      case 'crew-build': return seat!==null && draft ? sheet('Crew & build',crewAndBuild(game,seat,draft)) : '';
+      case 'fire-target': return seat!==null && draft ? sheet('Fire control',targetList(game,seat,draft,fireTarget)) : '';
+      case 'crew-build': return seat!==null && draft ? sheet('Crew & build',crewAndBuild(game,seat,draft,moduleSlot)) : '';
       case 'routes': return seat!==null && draft ? sheet('Available routes',routeList(game,seat,draft,boosting)) : '';
       default: return '';
     }
@@ -133,11 +135,11 @@ export function mountGame(root:HTMLElement,controller:GameController): () => voi
     } else if(seat===null || state.locked.includes(seat)) {
       scene='wait'; html=sealedWait(controller);
     } else {
-      scene='plan'; html=plan(controller,seat,ensureDraft(seat),boosting,chartMode,suggested);
+      scene='plan'; html=plan(controller,seat,ensureDraft(seat),boosting,chartMode,suggested,zoomed);
     }
     const id=[scene,game.seed,game.turn,seat].join('/');
     const changed=surface!==id;
-    if(changed) { panel=null; returnFocus=null; scrollMap=0; }
+    if(changed) { panel=null; returnFocus=null; }
     const markup=html+panelMarkup(seat);
     if(markup===lastMarkup && !changed) return;
     const previousFocus=focusRef(document.activeElement);
@@ -146,11 +148,17 @@ export function mountGame(root:HTMLElement,controller:GameController): () => voi
     const sheetScroll=oldDialog?.scrollTop ?? 0;
     const previousName=document.activeElement instanceof HTMLInputElement && document.activeElement.hasAttribute('data-name-input');
     const selection=previousName ? (document.activeElement as HTMLInputElement).selectionStart : null;
-    if(!changed) scrollMap=stage.querySelector<HTMLElement>('.ll-chart-viewport')?.scrollLeft ?? scrollMap;
     const initial=!surface; surface=id; lastMarkup=markup;
+    const oldMap=stage.querySelector<HTMLElement>('.ll-zoomed');
+    const oldPan=oldMap ? {x:oldMap.scrollLeft,y:oldMap.scrollTop} : null;
     stage.innerHTML=markup;
-    const viewport=stage.querySelector<HTMLElement>('.ll-chart-viewport');
-    if(viewport) viewport.scrollLeft=changed ? (viewport.scrollWidth-viewport.clientWidth)/2 : scrollMap;
+    const newMap=stage.querySelector<HTMLElement>('.ll-zoomed');
+    if(newMap && seat!==null) {
+      const origin=newMap.querySelector<HTMLElement>('.ll-node-origin')!;
+      const plane=origin.offsetParent as HTMLElement;
+      newMap.scrollLeft=oldPan && !changed ? oldPan.x : plane.offsetLeft+origin.offsetLeft-newMap.clientWidth/2;
+      newMap.scrollTop=oldPan && !changed ? oldPan.y : plane.offsetTop+origin.offsetTop-newMap.clientHeight/2;
+    }
     const dialog=stage.querySelector<HTMLDialogElement>('dialog');
     if(dialog) {
       dialog.showModal();
@@ -189,13 +197,23 @@ export function mountGame(root:HTMLElement,controller:GameController): () => voi
     const trigger=element.closest<HTMLElement>('button[data-act]');
     if(!trigger || !stage.contains(trigger) || trigger instanceof HTMLButtonElement && trigger.disabled) return;
     const action=trigger.dataset.act, value=trigger.dataset.value ?? '', n=Number(value), state=controller.state, seat=state.seat;
-    const options=()=>({campaign:setup.campaign,bonusSeats:[...setup.bonus]});
+    const options=()=>({campaign:setup.campaign,bonusSeats:[...setup.bonus],hulls:setup.hulls,chartId:setup.chartId,course:setup.course});
     switch(action) {
       case 'setup': setup.page='setup'; break;
       case 'title': setup.page='title'; break;
       case 'mode': setup.mode=value==='acoustic'?'acoustic':'local'; break;
       case 'role': setup.role=value==='crew'?'crew':'host'; break;
-      case 'count': setup.count=n; break;
+      case 'pick-hull': hullSeat=n; toggleSheet('hull',trigger); break;
+      case 'hull': if(HULLS.includes(value as Hull)) setup.hulls[hullSeat]=value as Hull; panel=null; break;
+      case 'charts': toggleSheet('charts',trigger); break;
+      case 'draw-charts': setup.course=[]; break;
+      case 'choose-chart': {
+        const id=value as ChartId;
+        if(!setup.campaign) {setup.chartId=id;panel=null;}
+        else if(setup.course.includes(id)) setup.course=setup.course.filter(c=>c!==id);
+        else setup.course=[...(setup.course.length===2?[]:setup.course),id];
+        break;
+      }
       case 'duration': setup.campaign=value==='campaign'; break;
       case 'bonus': if(setup.bonus.has(n)) setup.bonus.delete(n); else setup.bonus.add(n); break;
       case 'local-names': toggleSheet('local-names',trigger); break;
@@ -213,14 +231,14 @@ export function mountGame(root:HTMLElement,controller:GameController): () => voi
         panel=null;
         break;
       }
-      case 'start-local': controller.local(setup.count,options(),setup.localNames); break;
+      case 'start-local': controller.local(options(),setup.localNames); break;
       case 'host-table': case 'join-table': case 'resume-host': {
         const input=stage.querySelector<HTMLInputElement>('[data-name-input]')!;
         input.setCustomValidity(playerNameError(setup.name));
         if(!input.reportValidity()) break;
         if(action==='resume-host') void controller.resumeHost(setup.name);
-        else if(action==='host-table') void controller.host(setup.name);
-        else void controller.join(setup.name);
+        else if(action==='host-table') void controller.host(setup.name,setup.hulls[0]);
+        else void controller.join(setup.name,setup.hulls[0]);
         break;
       }
       case 'start-host': controller.start(options()); break;
@@ -232,8 +250,9 @@ export function mountGame(root:HTMLElement,controller:GameController): () => voi
         Object.assign(setup,initialSetup()); void controller.restart(); break;
       case 'close-sheet': panel=null; break;
       case 'menu': case 'guide': case 'leave': case 'standings': case 'intel': case 'last-report':
-      case 'chart-key': case 'objectives': case 'routes': case 'jam-target': case 'crew-build': case 'away':
+      case 'chart-key': case 'objectives': case 'routes': case 'crew-build': case 'away':
         toggleSheet(action,trigger); break;
+      case 'chart-zoom': zoomed=!zoomed; break;
       case 'chart-mode': chartMode=value==='inspect'?'inspect':'sail'; break;
       case 'site':
         if(chartMode==='inspect') { inspectedSite=n; toggleSheet('site',trigger); }
@@ -248,13 +267,15 @@ export function mountGame(root:HTMLElement,controller:GameController): () => voi
         } break;
       case 'suggest':
         if(seat!==null) { draft=game.suggest(seat); boosting=draft.path.length===2; suggested=true; chartMode='sail'; } break;
-      case 'action':
-        if(draft) {
-          if(value==='jam') toggleSheet('jam-target',trigger);
-          else { draft={...draft,action:value==='lift'?'lift':'none',target:null}; suggested=false; }
-        } break;
-      case 'target':
-        if(draft) { draft={...draft,action:'jam',target:n}; suggested=false; panel=null; } break;
+      case 'lift': if(draft) {draft={...draft,lift:!draft.lift};suggested=false;} break;
+      case 'fire-target': if(draft){fireTarget=draft.fire?.target??null;toggleSheet('fire-target',trigger);} break;
+      case 'target': fireTarget=n; break;
+      case 'aim-room': if(draft && fireTarget!==null && ROOMS.includes(value as Room)) {
+        draft={...draft,fire:{target:fireTarget,room:value as Room}}; suggested=false; panel=null;
+      } break;
+      case 'hold-fire': if(draft){draft={...draft,fire:null};suggested=false;panel=null;}break;
+      case 'module-slot': if(SLOTS.includes(value as DeckSlot)) moduleSlot=value as DeckSlot;break;
+      case 'fit-module': if(draft && MODULE_IDS.includes(value as ModuleId)) {draft={...draft,build:{slot:moduleSlot,module:value as ModuleId}};suggested=false;} break;
       case 'shore':
         if(draft && seat!==null) { const bounds=crewBounds(game,seat,draft);
           const count=Math.max(0,Math.min(bounds.max,bounds.count+n));
@@ -262,7 +283,7 @@ export function mountGame(root:HTMLElement,controller:GameController): () => voi
           suggested=false;
         } break;
       case 'build':
-        if(draft && ['none','bot','gate'].includes(value)) { draft={...draft,build:value as Build}; suggested=false; } break;
+        if(draft && (value==='none'||value==='bot')) { draft={...draft,build:value}; suggested=false; } break;
       case 'seal':
         if(draft && seat!==null && game.preview(seat,draft).legal) void controller.submit({...draft,path:[...draft.path]}); break;
       case 'reveal': { const r=game.reports.at(-1); if(r) startPlayback(r); break; }

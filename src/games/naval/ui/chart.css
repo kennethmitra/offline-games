@@ -11,13 +11,11 @@
 .ll-chart-toggle[aria-pressed="true"] { background: #e2cb91; color: #264641; border-radius: 5px; }
 .ll-chart-tools > .ll-icon-button { width: 44px; height: 44px; color: #f1d39c; }
 .ll-chart-tools > .ll-icon-button .ll-icon { background: #143f40; border-radius: 50%; outline: 3px solid #143f40; }
-.ll-chart-viewport { width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; }
+.ll-chart-viewport { width: 100%; overflow: hidden; }
 .ll-chart-field {
   position: relative; isolation: isolate; width: 100%; height: clamp(300px, 86vw, 440px);
-  min-width: 310px; background: #14514c url("../art/sea.webp") center / cover; overflow: hidden;
+  min-width: 0; background: #14514c url("../art/sea.webp") center / cover; overflow: hidden;
 }
-.ll-chart-field.ll-seats-5 { min-width: 490px; min-height: 395px; }
-.ll-chart-field.ll-seats-6 { min-width: 495px; min-height: 395px; }
 .ll-chart-field::before {
   content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
   background: linear-gradient(0deg,rgb(5 48 49 / .16),transparent 30%,transparent 80%,rgb(8 46 45 / .18));
@@ -25,8 +23,6 @@
 .ll-chart-field > .ll-compass-rose { position: absolute; left: 9px; bottom: 37px; width: 32px; height: 32px; color: #c4c496; opacity: .75; }
 .ll-sea-routes { position: absolute; width: 100%; height: 100%; inset: 0; pointer-events: none; }
 .ll-connection { stroke: #97cbbb; stroke-width: 1.6; stroke-dasharray: 2 4; stroke-linecap: round; opacity: .77; }
-.ll-gate { stroke: #8ebead; stroke-width: 2; stroke-dasharray: 7 4; }
-.ll-gate-own { stroke: #f3b671; }
 .ll-available { stroke: #b8d8bb; stroke-width: 2.5; stroke-dasharray: 5 4; stroke-linecap: round; }
 .ll-course-under { fill: none; stroke: #193c36; stroke-width: 7; stroke-linecap: round; }
 .ll-course { fill: none; stroke: #ffe2a1; stroke-width: 4; stroke-dasharray: 8 4; stroke-linecap: round; animation: ll-wake 1.8s linear 1; }
@@ -65,13 +61,12 @@
   color: #f0e8bb; background: #164741; font: 700 12px/1.1 var(--condensed); white-space: nowrap; pointer-events: none;
 }
 .ll-node-lighthouse .ll-node-label { top: calc(50% + 19px); color: #ffe2a4; font-size: 13px; }
-.ll-owner-mark, .ll-gate-mark {
+.ll-owner-mark {
   position: absolute; top: -2px; right: -3px; display: grid; place-items: center;
   min-width: 14px; height: 14px; padding-inline: 2px; border: 1px solid #233e37;
   border-radius: 2px 2px 5px 2px; color: #203d39; background: var(--owner);
   font: 700 12px/1 var(--condensed); pointer-events: none;
 }
-.ll-gate-mark { top: 12px; right: -7px; background: #f2ce83; }
 .ll-berth-lights { position: absolute; display: flex; gap: 2px; right: 8px; bottom: -1px; }
 .ll-berth-lights i { width: 4px; height: 4px; border: 1px solid #1f443b; border-radius: 50%; background: #6b8e74; }
 .ll-berth-lights i.occupied { background: #ffe09b; }
@@ -106,6 +101,9 @@
 .ll-reading-label { display: block; font: 700 15px var(--condensed); color: #485a4a; }
 .ll-intel-reading { display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: baseline; padding: 6px 0 0 40px; }
 .ll-intel-reading > span:last-child { font: 700 15px var(--condensed); }
+.ll-intel-deck { flex-basis:100%; }
+.ll-intel-deck summary { cursor:pointer; font-weight:700; min-height:44px; padding-block:10px; }
+.ll-intel-deck p { margin:0 0 8px; }
 .ll-intel-reading > span:nth-child(2), .ll-cargo-line { display: flex; gap: 8px; }
 .ll-cargo-line { margin: 4px 0 0 40px; }
 .ll-intel-name + .ll-reading-label { margin: 2px 0 0 40px; }
@@ -115,7 +113,6 @@
 @keyframes ll-event { from { stroke-width: 6; } to { stroke-width: 2.8; } }
 @media (min-width: 740px) {
   .ll-chart-field { height: clamp(370px, 52vw, 520px); }
-  .ll-chart-field.ll-seats-5, .ll-chart-field.ll-seats-6 { min-width: 515px; min-height: 455px; }
   .ll-chart-tools { inset: 12px 14px auto; }
   .ll-chart-toggle { min-height: 39px; padding: 6px 12px; font-size: 17px !important; }
   .ll-node { width: 57px; height: 52px; }
@@ -127,7 +124,6 @@
   .ll-node-lighthouse .ll-token > .ll-site-mark { width: 63px; height: 58px; }
   .ll-node-label { top: calc(50% + 20px); font-size: 14px; }
   .ll-node-lighthouse .ll-node-label { top: calc(50% + 25px); }
-  :is(.ll-seats-5,.ll-seats-6) .ll-node { width: 48px; height: 48px; }
   .ll-chart-field > .ll-compass-rose { width: 44px; height: 44px; left: 15px; bottom: 38px; }
 }
 
@@ -146,3 +142,48 @@
 .ll-fleet-key li { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; font: 700 14px var(--condensed); }
 .ll-fleet-key b { display: grid; place-items: center; width: 16px; height: 18px; border-radius: 1px 1px 5px 1px;
   background: var(--flag); color: #183c3a; font: 700 14px/1 var(--condensed); }
+
+.ll-strait { stroke: #ffda8e; stroke-width: 2; stroke-dasharray: 6 3; }
+
+@media (max-width: 739px) {
+  .ll-chart-tools, .ll-chart-note {
+    position: relative;
+    inset: auto;
+    align-items: center;
+    padding: 0 8px;
+    background: #123b3d;
+  }
+  .ll-chart-tools { min-height: 44px; }
+  .ll-chart-note > span { background: transparent; }
+}
+
+.ll-chart-actions { display: flex; align-items: center; gap: 6px; color: #f1d39c; }
+.ll-chart-actions .ll-icon-button { width: 44px; height: 44px; }
+.ll-regional { --water-height: clamp(375px, 110vw, 545px); }
+.ll-regional .ll-chart-tools, .ll-regional .ll-chart-note {
+  position: relative; inset: auto; min-height: 44px; align-items: center; padding: 0 8px; background: #123b3d;
+}
+.ll-regional .ll-chart-viewport { height: var(--water-height); }
+.ll-regional .ll-chart-field { height: 100%; }
+.ll-regional .ll-zoomed { overflow: auto; overscroll-behavior: contain; }
+.ll-regional .ll-zoomed .ll-chart-field { width: 165%; height: 165%; }
+.ll-bay-waters { fill-opacity: .10; stroke: #bed4ab; stroke-opacity: .54; stroke-width: 1.2; }
+.ll-regional .ll-node { width: 44px; height: 44px; }
+.ll-regional .ll-token { width: 31px; height: 27px; margin-top: -4px; }
+.ll-regional .ll-token > .ll-site-mark { width: 31px; height: 28px; }
+.ll-regional .ll-token::before { width: 29px; height: 13px; }
+.ll-regional .ll-node-reachable .ll-token::before, .ll-regional .ll-node-selected .ll-token::before { width: 33px; height: 16px; }
+.ll-regional .ll-node-label { top: calc(50% + 12px); padding-inline: 2px; font-size: 12px; }
+.ll-regional .ll-owner-mark { top: -3px; right: -4px; }
+.ll-regional .ll-ships-at { left: -5px; top: 0; }
+.ll-regional .ll-frontier .ll-token::before { border: 2px solid #f6c371; }
+.ll-region-key { display: flex; gap: 4px; margin-left: auto; align-items: center; color: #f1d39c; }
+.ll-yield, .ll-region-key b { margin-left: 2px; padding-inline: 2px; border-radius: 2px; background: #f5cd80; color: #183c39; font: 700 12px var(--condensed); }
+.ll-site-mark.ll-islet-passage { background: none; }
+.ll-regional .ll-node-passage .ll-token { width: 23px; height: 22px; }
+.ll-regional .ll-node-passage .ll-site-mark { width: 19px; height: 19px; }
+.ll-regional .ll-node-passage .ll-token::before { width: 16px; height: 6px; }
+.ll-regional .ll-node-passage .ll-node-label { top: calc(50% + 8px); background: #1a5049; color: #e0e6c6; }
+.ll-chart-plane { position: absolute; inset: 7px 9px 13px; }
+.ll-node-west .ll-node-label { left: 8px; transform: none; }
+.ll-node-east .ll-node-label { left: auto; right: 8px; transform: none; }

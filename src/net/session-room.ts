@@ -5,7 +5,7 @@ import { HostSave } from './host-checkpoint';
 import { ClientSession, HostSession } from './session';
 
 export function openSessionRoom(link: Link, role: 'host' | 'crew', name: string, game: SessionGame,
-  options: { gameId: number; maxPlayers: number; resume?: boolean; store?: SaveStore }, changed: () => void, closeLink: () => Promise<void>,
+  options: { gameId: number; maxPlayers: number; lobbyChoice?:number; resume?: boolean; store?: SaveStore }, changed: () => void, closeLink: () => Promise<void>,
   playerId: number, linkStatus: () => string = () => ''): GameRoom {
   const session = role === 'host' ? new HostSession(link, game, { ...options, name, playerId })
     : new ClientSession(link, game, { ...options, name });
@@ -25,14 +25,14 @@ export function openSessionRoom(link: Link, role: 'host' | 'crew', name: string,
   return {
     get players(): Player[] {
       if (session instanceof HostSession) return session.lobbyPlayers;
-      return session.started ? session.players : session.slot < 0 ? [] : [{ slot: session.slot, name }];
+      return session.started ? session.players : session.slot < 0 ? [] : [{ slot: session.slot, name, lobbyChoice:options.lobbyChoice }];
     },
     get seat() { return session.slot < 0 ? null : session.slot; },
     get started() { return session.started; },
     get status() { return linkStatus() || failure || session.status; },
     get locked() { return session.locked; },
     start(config) {
-      if (session instanceof HostSession && !session.started && session.lobbyPlayers.length >= 3) session.startGame(config);
+      if (session instanceof HostSession && !session.started) session.startGame(config);
     },
     async submit(slot, data) {
       if (slot !== session.slot || !session.started) return false;

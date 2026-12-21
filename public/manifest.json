@@ -1,7 +1,7 @@
 {
   "name": "Last Light",
   "short_name": "Last Light",
-  "description": "An offline naval strategy game for three to six captains. Plot a course, command your bots and race for the Lighthouse.",
+  "description": "An offline naval strategy game for four captains. Plot a course, command your bots and race for the Lighthouse.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

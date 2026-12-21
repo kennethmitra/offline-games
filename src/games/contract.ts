@@ -2,10 +2,14 @@
 export interface Player {
   slot: number;
   name: string;
+  /** Optional two-bit choice advertised when joining a lobby. */
+  lobbyChoice?: number;
 }
 
 /** The same sequence of committed inputs must produce the same state on every device. */
 export interface SessionGame {
+  /** A fixed roster size, when the game requires one. */
+  readonly requiredPlayers?: number;
   /** Clear state back to before entry 0. */
   reset(): void;
   /** First committed entry: roster and game config. */

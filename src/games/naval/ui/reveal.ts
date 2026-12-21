@@ -1,6 +1,8 @@
+import { buildName, ROOM_NAMES } from '../systems';
+import { CHARTS, chartSites } from '../chart';
 import type { NavalGame } from '../game';
-import type { ChartResult, Order, RoundReport } from '../model';
-import { button, flag, iconButton, safe, shipName, siteName } from './kit';
+import type { ChartResult, Order, RoundReport, Site } from '../model';
+import { button, flag, iconButton, safe, shipName } from './kit';
 import { icon } from './symbols';
 import { chartPlayback } from './chart';
 
@@ -12,18 +14,19 @@ export function revealGate(report:RoundReport,game:NavalGame): string {
     ${button('reveal','Reveal round',{style:'ll-primary ll-full',end:'arrow',test:'reveal-round'})}
   </div></div>`;
 }
-function publicOrder(game:NavalGame,order:Order,origin:number): string {
-  const course=order.path.length===2 ? 'Boost via '+siteName(game,order.path[0])+' to '+siteName(game,order.path[1]) :
-    order.path.length===1 ? 'Sail to '+siteName(game,order.path[0]) : 'Stay at '+siteName(game,origin);
-  const action=order.action==='none' ? 'No action' : order.action==='lift'?'Lift':'Jam '+(order.target===null?'a rival':shipName(game,order.target));
-  return course+' · '+action;
+function publicOrder(game:NavalGame,sites:Site[],order:Order,origin:number): string {
+  const course=order.path.length===2 ? 'Boost via '+sites[order.path[0]].name+' to '+sites[order.path[1]].name :
+    order.path.length===1 ? 'Sail to '+sites[order.path[0]].name : 'Stay at '+sites[origin].name;
+  const rooms=[order.lift?'Lift':'',order.fire?'Fire at '+shipName(game,order.fire.target)+' · '+ROOM_NAMES[order.fire.room]:''].filter(Boolean);
+  return [course,...rooms].join(' · ');
 }
 function fullLog(game:NavalGame,report:RoundReport,open=false): string {
+  const sites=chartSites(report.orders.length,report.chart,report.chartId);
   return `<details class="ll-details"><summary>Revealed orders</summary><ul class="ll-revealed-orders">${report.orders.map((order,i)=>{
     const origin=report.startSites[i];
-    const crew=order.shore===null ? 'No crew transfer' : 'Leave '+order.shore+' ashore at '+siteName(game,origin);
-    const build=order.build==='none' ? 'No build' : order.build==='bot' ? 'Build a bot':'Build a tide gate';
-    return `<li>${flag(i)}<span><b>${safe(shipName(game,i))}</b><small>${safe(publicOrder(game,order,origin))}</small><small>${safe(crew)} · ${build}</small></span></li>`;
+    const crew=order.shore===null ? 'No crew transfer' : 'Leave '+order.shore+' ashore at '+sites[origin].name;
+    const build=order.build==='none'?'No build':buildName(order.build);
+    return `<li>${flag(i)}<span><b>${safe(shipName(game,i))}</b><small>${safe(publicOrder(game,sites,order,origin))}</small><small>${safe(crew)} · ${build}</small></span></li>`;
   }).join('')}</ul></details>
     <details class="ll-details" ${open?'open':''}><summary>Full round log</summary><ol class="ll-log-list">${report.events.map(event=>`<li>${event.beat!==null?`<b>Beat ${event.beat}</b> `:''}${safe(event.text)}</li>`).join('')}</ol></details>`;
 }
@@ -73,7 +76,7 @@ export function revealScreen(game:NavalGame,report:RoundReport,step:number): str
 }
 export function standings(game:NavalGame): string {
   const ranked=game.ranks();
-  return `<div class="ll-ranking-head"><h3>Chart ${game.chart}</h3><span>Round ${game.round} / 8</span></div>
+  return `<div class="ll-ranking-head"><h3>${CHARTS[game.chartId].name} · Chart ${game.chart}</h3><span>Round ${game.round} / 8</span></div>
   <ol class="ll-ranking">${ranked.map(slot=>{ const ship=game.ships.find(s=>s.slot===slot)!; return `<li>${flag(slot)}<span><b>${safe(ship.name)}</b><small>${game.ports(slot)} outposts</small></span><strong>${ship.vp} <small>VP</small></strong></li>`; }).join('')}</ol>
   ${game.charts===3 ? campaignScores(game) : ''}`;
 }

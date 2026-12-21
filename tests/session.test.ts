@@ -49,9 +49,12 @@ describe('packets', () => {
       { type: T.Reject, session: 77, src: 0, pseq: 9, code: 2 },
       { type: T.Reject, session: 77, src: 0, pseq: 9, code: 2, target: 3 },
       { type: T.Join, session: 0, src: 15, playerId: 124, gameId: 9, name: 'Sailor', adaptive: true },
+      { type: T.Join, session: 0, src: 15, playerId: 124, gameId: 36, name: 'Sailor', adaptive: true, lobbyChoice:3 },
       { type: T.Welcome, session: 77, src: 0, playerId: 124, slot: 1, gameId: 9, logLen: 2, adaptive: true },
     ] as const;
     for (const p of pk) expect(decodePacket(encodePacket(p as never))).toEqual(p);
+    const join={type:T.Join as const,session:0,src:15,playerId:124,gameId:36,name:'Sailor'};
+    expect(encodePacket({...join,lobbyChoice:2}).length).toBe(encodePacket(join).length);
     expect(decodePacket(Uint8Array.of(0x54, 1, 2, 3))).toBeNull(); // Modem Lab test frame
     expect(encodePacket({ type: T.Ack, session: 1, src: 1, have: 3, profile: 5 }).length).toBe(5);
   });

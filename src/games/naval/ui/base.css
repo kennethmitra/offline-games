@@ -183,15 +183,13 @@ body:has(.ll-game) { padding: 0; }
 .ll-field > legend + * { clear: both; }
 .ll-field p, .ll-setup-sheet p, .ll-sheet p, .ll-reveal-sheet p { font-size: 14px; line-height: 1.45; }
 .ll-field p { margin-top: 6px; color: #465244; }
-.ll-mode-pair, .ll-segments, .ll-counts { display: flex; gap: 7px; }
-.ll-mode, .ll-segments > .ll-button, .ll-counts > .ll-button {
+.ll-mode-pair, .ll-segments { display: flex; gap: 7px; }
+.ll-mode, .ll-segments > .ll-button {
   flex: 1 1 0; border: 1px solid #a48b60; border-radius: 6px; min-width: 0; padding: 7px 5px;
   background: #f6dfad; color: #38463b;
 }
 .ll-mode { min-height: 53px; gap: 7px; }
-.ll-mode[aria-pressed="true"], .ll-segments > .ll-button[aria-pressed="true"],
-.ll-counts > .ll-button[aria-pressed="true"] { background: #184c4c; border-color: #184c4c; color: #fff1c5; box-shadow: inset 0 -2px rgb(0 29 32 / .16); }
-.ll-counts .ll-button { font-size: 23px !important; }
+.ll-mode[aria-pressed="true"], .ll-segments > .ll-button[aria-pressed="true"] { background: #184c4c; border-color: #184c4c; color: #fff1c5; box-shadow: inset 0 -2px rgb(0 29 32 / .16); }
 .ll-segments .ll-button { font-size: 17px !important; }
 .ll-bonus-field { margin-bottom: 0; }
 .ll-bonus-field > legend { padding-bottom: 0; }

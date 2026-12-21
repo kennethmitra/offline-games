@@ -27,7 +27,7 @@ const linework: Record<string, string> = {
   route: '<circle cx="5" cy="16" r="2.5"/><circle cx="19" cy="7" r="2.5"/><path d="M7.5 16h3a3 3 0 0 0 3-3v-3a3 3 0 0 1 3-3"/>',
   boost: '<path d="m3 6 6 6-6 6m8-12 6 6-6 6m8-12 3 3"/>',
   lift: '<path d="M8 3h9M12 4v6m-3 0h6m-3 0v4c0 5 7 5 7 0v-1m-5 7c-5 1-9-2-9-6"/>',
-  jam: '<path d="m8 21 4-12 4 12m-6-5h4M6 7c-2 2-2 5 0 7m12-7c2 2 2 5 0 7M3 4c-4 4-4 11 0 14m18-14c4 4 4 11 0 14"/><circle cx="12" cy="8" r="2"/>',
+  fire: '<circle cx="12" cy="12" r="6"/><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/>',
   crew: '<path d="M4 20v-3c0-2 2-4 5-4s5 2 5 4v3m1-6c3 0 5 2 5 4v2"/><circle cx="9" cy="7" r="3"/><path d="M15 4c5 0 5 6 0 6"/>',
   build: '<path d="m4 20 9-9m-5-5 4-4 4 4-2 2 7 7-3 3-7-7-2 2-4-4 3-3Z"/>',
   lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
@@ -44,7 +44,6 @@ const linework: Record<string, string> = {
   pass: '<path d="M3 10h15m-4-4 4 4-4 4m7 2H6m4-4-4 4 4 4"/>',
   list: '<path d="M9 5h12M9 12h12M9 19h12M3 5h1m-1 7h1m-1 7h1"/>',
   reset: '<path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/>',
-  gate: '<path d="M3 20h18M5 20V7l3-3 3 3v13m3 0V7l3-3 3 3v13M9 10l7-2m-7 7 7-2"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9 9c0-3.5 6-3.5 6 0 0 2-3 2.5-3 5m0 3v.2"/>',
   wave: '<path d="M2 9c2 0 3-3 5-3s3 3 5 3 3-3 5-3 3 3 5 3M2 16c2 0 3-3 5-3s3 3 5 3 3-3 5-3 3 3 5 3"/>',
   hand: '<path d="M9 12V5a1.7 1.7 0 0 1 3.4 0v6-2.5a1.6 1.6 0 0 1 3.2 0V11a1.5 1.5 0 0 1 3 0v1a1.4 1.4 0 0 1 3 0v3c0 5-3 7-7 7-3 0-5-1-6-3l-5-6c-1.2-2.2 1.2-3.7 3-2l2.4 2Z"/>',
@@ -56,7 +55,7 @@ export function symbolBank(): string {
     `<symbol id="ll-i-${key}" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${shape}</g></symbol>`).join('');
   const sites = Object.entries(quadrants).map(([key,corner]) =>
     `<symbol id="ll-site-${key}" viewBox="${corner} 320 320" overflow="hidden"><image href="${siteAtlas}" width="640" height="640"/></symbol>`).join('');
-  return `<svg class="ll-symbols" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs>${line}${sites}</defs></svg>`;
+  return `<svg class="ll-symbols" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs>${line}${sites}<symbol id="ll-site-passage" viewBox="0 0 24 24"><path d="M12 3v5m-3 6 2-7h2l2 7 4 2-2 3H7l-2-3Z" fill="#e4c981" stroke="#203f3d" stroke-width="1.4"/><path d="M3 21q3-2 6 0t6 0 6 0" fill="none" stroke="#abdaca" stroke-width="1.5"/></symbol></defs></svg>`;
 }
 
 export function icon(key: string, size = 20): string {
@@ -64,6 +63,7 @@ export function icon(key: string, size = 20): string {
 }
 
 export function siteMark(kind: string): string {
+  if(kind==='passage') return '<svg class="ll-site-mark ll-islet-passage" aria-hidden="true"><use href="#ll-site-passage"/></svg>';
   return `<span class="ll-site-mark ll-islet-${kind}" aria-hidden="true"></span>`;
 }
 

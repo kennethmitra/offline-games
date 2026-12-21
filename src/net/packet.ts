@@ -39,7 +39,7 @@ export interface LogEntry {
 }
 
 export type Packet =
-  | (Header & { type: T.Join; playerId: number; gameId: number; name: string; adaptive?: true })
+  | (Header & { type: T.Join; playerId: number; gameId: number; name: string; adaptive?: true; lobbyChoice?:number })
   | (Header & { type: T.Welcome; playerId: number; slot: number; gameId: number; logLen: number; adaptive?: true; seals?: { turn: number; mask: number } })
   | (Header & { type: T.Propose; pseq: number; have: number; data: Uint8Array })
   | (Header & { type: T.Log; hash: number; entries: LogEntry[] })
@@ -63,7 +63,7 @@ export function encodePacket(p: Packet): Uint8Array {
   switch (p.type) {
     case T.Join: {
       const name = encodeName(p.name);
-      w.write(p.playerId, 32).write(p.gameId, 8).write(name.length, 5).writeBytes(name).write(p.adaptive ? 1 : 0, 1);
+      w.write(p.playerId, 32).write(p.gameId, 8).write(name.length, 5).writeBytes(name).write(p.adaptive ? 1 : 0, 1).write(p.lobbyChoice??0,2);
       break;
     }
     case T.Welcome:
@@ -119,7 +119,8 @@ export function decodePacket(b: Uint8Array): Packet | null {
         const gameId = r.read(8);
         const n = r.read(5);
         if (n > MAX_NAME_BYTES) return null;
-        return { ...h, type, playerId, gameId, name: dec.decode(r.readBytes(n)), ...capability(r) };
+        const name=dec.decode(r.readBytes(n)), caps=capability(r), choice=r.read(2);
+        return { ...h, type, playerId, gameId, name, ...caps, ...(choice?{lobbyChoice:choice}:{}) };
       }
       case T.Welcome: {
         const playerId = r.read(32);

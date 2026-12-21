@@ -1,175 +1,375 @@
 import { expect, it } from 'vitest';
-import { beatFor, cardOrder } from '../src/games/naval/chart';
+import { adjacent, campaignCourse, cardOrder, chartEdges, isStrait } from '../src/games/naval/chart';
 import { NavalGame } from '../src/games/naval/game';
-import { CAPTAINS, type CardId, type Order } from '../src/games/naval/model';
-import { decodeConfig, decodeOrder, encodeConfig, encodeOrder, NavalAdapter } from '../src/games/naval/orders';
+import {
+  CAPTAINS,
+  CHART_IDS,
+  HULLS,
+  MODULE_IDS,
+  ROOMS,
+  SLOTS,
+  type CardId,
+  type MatchOptions,
+  type Order,
+} from '../src/games/naval/model';
+import {
+  decodeConfig,
+  decodeOrder,
+  encodeConfig,
+  encodeOrder,
+  NavalAdapter,
+} from '../src/games/naval/orders';
+import { MODULES } from '../src/games/naval/systems';
 
-function match(n = 4, seed = 72, campaign = false) {
+function match(options: MatchOptions = {}) {
   const game = new NavalGame();
-  game.start(CAPTAINS.slice(0,n).map((name,slot) => ({slot,name})), { seed, campaign });
+  game.start(
+    CAPTAINS.map((name, slot) => ({ slot, name })),
+    { chartId: 'open', seed: 72, ...options },
+  );
   return game;
 }
-function play(game: NavalGame, changes: Partial<Order>[] = []) {
-  const inputs = game.ships.map(s => ({ ...game.idle(s.slot), ...changes[s.slot] }));
-  expect(game.reveal(inputs)).toBe(true);
-  return game.reports.at(-1)!;
+function play(g: NavalGame, changes: Partial<Order>[] = []) {
+  expect(g.reveal(g.ships.map((s) => ({ ...g.idle(s.slot), ...changes[s.slot] })))).toBe(true);
+  return g.reports.at(-1)!;
 }
-function atCard(card: CardId) {
-  const game = match(3);
-  const index = cardOrder(game.seed, 1).indexOf(card);
-  for (let r = 1; r < index + 2; r++) play(game);
-  for (const s of game.ships) { s.vp = 0; s.titanium = s.energy = 5; }
-  expect(game.objective()?.id).toBe(card);
-  return game;
+function atCard(card: CardId, options: MatchOptions = {}) {
+  const g = match(options);
+  while (g.objective()?.id !== card) play(g);
+  for (const s of g.ships) {
+    s.energy = 6;
+    s.titanium = 6;
+    s.deck = [null, null, null];
+    s.vp = 0;
+  }
+  return g;
 }
 
-it('opens exactly like the rulebook and produces directly into ships even after sailing away', () => {
-  const g = match();
+it('opens with four aboard, gives the handicap to the Yard, and produces into a moving ship', () => {
+  const g = match({ bonusSeats: [1], hulls: [...HULLS] });
+  expect(g.ships.map((s) => s.deck)).toEqual([
+    [null, null, 'armor'],
+    ['turbine', null, null],
+    [null, 'crane', null],
+    ['smelter', null, null],
+  ]);
+  expect(g.fleet(1)).toHaveLength(4);
+  expect(g.berths(4)).toHaveLength(3);
   expect(g.objective()).toBeNull();
-  expect(g.objective(1)?.vp).toBe(5);
-  expect(g.ships.map(s => [s.site,s.energy,s.titanium,g.fleet(s.slot).length,g.ports(s.slot)])).toEqual(
-    [[0,2,2,4,1],[3,2,2,4,1],[6,2,2,4,1],[9,2,2,4,1]]);
-  const ids = g.berths(2).map(b => b.id);
-  const report = play(g,[{path:[2],action:'lift'}, {path:[5,12]}]);
-  expect(report.events.some(e => e.beat === 2 && e.text.includes('captured Station 1'))).toBe(true);
-  expect(g.ships[0]).toMatchObject({site:2,energy:3,titanium:4,vp:0});
-  expect(g.ships[1]).toMatchObject({site:12,energy:1,titanium:4});
-  expect(g.berths(2).map(b => b.id)).toEqual(ids);
-  expect(g.ships.reduce((sum,s) => sum+s.vp,0)).toBe(0);
+  expect(g.objective(1)?.vp).toBe(2);
+  const ids = g.berths(2).map((b) => b.id);
+  play(g, [{ path: [2], lift: true }]);
+  expect(g.ships[0]).toMatchObject({ site: 2, titanium: 4, energy: 3 });
+  expect(g.berths(2).map((b) => b.id)).toEqual(ids);
+  play(g, [{ shore: 1, path: [12] }]);
+  expect(g.fleet(0)).toHaveLength(5);
+  expect(g.ships[0].energy).toBe(4);
+  expect(g.preview(1, { ...g.idle(1), shore: 0 }).legal).toBe(false);
+  expect(g.neighbors(1, 1)).not.toContain(0);
 });
 
-it('implements every beat, three berths, paid failures and only transfers at departure', () => {
-  for (const [i,row] of [[4,5,6],[3,4,5],[2,3,4],[1,2,3],[1,2,3]].entries())
-    expect([0,1,2].map(legs => beatFor(i+1,legs))).toEqual(row);
-  const g = match(3); g.ships[0].site = 1;
-  expect(g.preview(0,{...g.idle(0),shore:4}).legal).toBe(false);
-  expect(g.preview(1,{...g.idle(1),shore:0}).legal).toBe(false);
-  const option = {...g.idle(0),path:[2,9],shore:3,action:'lift' as const};
-  expect(g.preview(0,option)).toMatchObject({legal:true,aboard:3,beat:4,cost:2});
-  play(g,[option]);
-  expect(g.fleet(0)).toHaveLength(3);
-  expect(g.berths(1)).toHaveLength(3);
-  // A Home cannot be routed through by a visiting captain, including the first leg of a Boost.
-  expect(g.neighbors(1,1)).not.toContain(0);
-  expect(g.preview(1,{...g.idle(1),path:[0,1]}).legal).toBe(false);
-  expect(g.preview(0,{...g.idle(0),path:[2,1],action:'lift'}).legal).toBe(false);
+it.each(CHART_IDS.filter(id=>id!=='tern'))(
+  '%s has rotationally equivalent sectors, a reachable center and the specified straits',
+  (chartId) => {
+    const n = CAPTAINS.length;
+    const g = match({ chartId }),
+      center = n * 3,
+      rotate = (id: number) => (id === center ? center : (id + 3) % center);
+    expect(g.sites).toHaveLength(center + 1);
+    expect(new Set(g.edges.map(([a, b]) => [a, b].sort().join(','))).size).toBe(g.edges.length);
+    for (const [a, b] of g.edges) expect(adjacent(g.edges, rotate(a))).toContain(rotate(b));
+    expect(adjacent(g.edges, center)).toHaveLength(n * (chartId === 'wide' ? 2 : 1));
+    expect(g.edges.filter(([a, b]) => isStrait(g.sites, a, b))).toHaveLength(
+      n * (chartId === 'lanes' ? 2 : 1),
+    );
+    for (const site of g.sites.filter((s) => s.kind === 'yard' || s.kind === 'station'))
+      expect(adjacent(g.edges, site.id).length).toBeGreaterThanOrEqual(3);
+    for (const s of g.ships) {
+      const dist = new Map([[s.site, 0]]),
+        queue = [s.site];
+      for (let i = 0; i < queue.length; i++)
+        for (const next of adjacent(g.edges, queue[i]))
+          if (!dist.has(next)) {
+            dist.set(next, dist.get(queue[i])! + 1);
+            queue.push(next);
+          }
+      expect(dist.get(center)).toBe(2);
+      expect(Math.max(...dist.values())).toBeLessThanOrEqual(4);
+    }
+  },
+);
+
+it('orders Boost, Lift and Fire independently, rejects broken rooms, and previews per-room timing', () => {
+  const g = match({ hulls: ['cutter'] });
+  g.ships[0].energy = 3;
+  const o: Order = { ...g.idle(0), path: [2, 12], lift: true, fire: { target: 1, room: 'winch' } };
+  expect(g.preview(0, o)).toMatchObject({ legal: true, cost: 3, beat: 2, gunBeat: 2, winchBeat: 2 });
+  g.ships[0].deck[2] = 'bunks';
+  expect(g.preview(0, o)).toMatchObject({ gunBeat: 1, winchBeat: 1 });
+  for (const r of ROOMS) {
+    g.ships[0].broken = [r];
+    expect(g.preview(0, o).legal).toBe(false);
+  }
+  g.ships[0].broken = [];
+  g.ships[0].energy = 2;
+  expect(g.preview(0, o).legal).toBe(false);
+  expect(g.preview(0, { ...g.idle(0), path: [2, 3] }).legal).toBe(false);
 });
 
-it('shows the same named bot transfers in the cutaway and the resolved ship', () => {
-  const g = match(3);
-  g.ships[0].site = 1;
-  const order: Order = { ...g.idle(0), shore: 3, path: [2], action: 'jam', target: 1 };
-  const plan = g.crewPlan(0, order);
-  expect(plan.stations.find(s => s.name === 'Signal Room')?.bot).toBeTruthy();
-  expect(plan.stations.find(s => s.name === 'Engine')?.bot).toBeTruthy();
-  expect(plan.stations.filter(s => !s.bot)).toHaveLength(1);
-  const expected = plan.stations.flatMap(s => s.bot ? [s.bot.id] : []).sort((a,b) => a-b);
-  play(g, [order]);
-  expect(g.fleet(0).map(b => b.id)).toEqual(expected);
+it('lets a neighboring Cutter contest the home-sector Station on the opening beat', () => {
+  const g = match({ hulls: ['gunboat', 'cutter'] });
+  const challenger = { ...g.idle(1), path: [4, 2], lift: true };
+  expect(g.preview(1, challenger)).toMatchObject({ legal: true, cost: 2, completion: 2 });
+  const report = play(g, [{ path: [2], lift: true }, challenger]);
+  expect(g.sites[2].owner).toBe(null);
+  expect(report.events.some((e) => e.kind === 'tie' && e.site === 2 && e.beat === 2)).toBe(true);
 });
 
-it('fires simultaneous jams before lifts, permits mutual jams, and preserves earlier completions', () => {
-  const g = atCard('beacon'), center = 9;
-  g.ships[0].site = g.ships[1].site = center; g.ships[2].site = 8;
-  const result = play(g,[{action:'lift'},{action:'jam',target:0},{path:[center],action:'lift'}]);
-  expect(result.scored).toEqual([2]);
-  const h = atCard('beacon');
-  h.ships[0].site = h.ships[1].site = center; h.ships[2].site = 8;
-  expect(play(h,[{action:'lift'},{action:'lift'},{path:[center],action:'jam',target:0}]).scored).toEqual([0,1]);
-  const j = match(3);
-  j.ships[0].site = j.ships[1].site = 9;
-  expect(play(j,[{action:'jam',target:1},{action:'jam',target:0}]).events.filter(e => e.beat === 1 && e.text.includes('also fired'))).toHaveLength(2);
+it('fires before same-beat lifts, returns once and uses a prepaid later shot without charging again', () => {
+  const g = atCard('beacon');
+  g.ships[0].site = 2;
+  g.ships[1].site = 12;
+  const r = play(g, [
+    { path: [12], lift: true, fire: { target: 2, room: 'engine' } },
+    { lift: true, fire: { target: 0, room: 'winch' } },
+  ]);
+  expect(r.scored).toEqual([1]);
+  expect(r.events.filter((e) => e.kind === 'return')).toHaveLength(1);
+  expect(r.events.some((e) => e.kind === 'return' && e.actor === 0 && e.beat === 1)).toBe(true);
+  expect(r.events.some((e) => e.kind === 'fire' && e.actor === 0)).toBe(false);
+  expect(g.ships[0].energy).toBe(4);
+  expect(g.ships[0].titanium).toBe(7);
+  expect(g.ships[1].titanium).toBe(7);
 });
 
-it('applies defense to completion and returns a defeated garrison home to its own ship', () => {
-  const g = atCard('raid');
-  g.ships[0].site = 9; g.ships[2].site = 8;
-  const bots = g.berths(1).map(b => b.id);
-  expect(g.preview(2,{...g.idle(2),path:[1],action:'lift'}).completion).toBe(4);
-  const result = play(g,[{path:[2,1],action:'jam',target:2},{},{path:[1],action:'lift'}]);
-  expect(result.scored).toEqual([]);
-  expect(g.sites[1].owner).toBe(0);
-  const h = atCard('raid'); h.ships[2].site = 8;
-  expect(play(h,[{},{},{path:[1],action:'lift'}]).scored).toEqual([2]);
-  expect(h.berths(1)).toHaveLength(0); expect(h.sites[1].owner).toBe(2);
-  expect(h.fleet(0).map(b=>b.id)).toEqual(expect.arrayContaining(bots));
-  const tied = atCard('raid'); tied.ships[1].site = tied.ships[2].site = 1;
-  expect(play(tied,[{},{action:'lift'},{action:'lift'}]).scored).toEqual([]);
-  expect(tied.sites[1].owner).toBe(0); expect(tied.berths(1)).toHaveLength(2);
+it('lands simultaneous shots together, answers all attackers once, and blocks one hit per plate', () => {
+  const g = atCard('broadside');
+  for (const s of g.ships) s.site = 12;
+  g.ships[0].deck[2] = 'armor';
+  const r = play(g, [
+    {},
+    { fire: { target: 0, room: 'winch' } },
+    { fire: { target: 0, room: 'winch' } },
+    { fire: { target: 0, room: 'engine' } },
+  ]);
+  expect(r.events.filter((e) => e.kind === 'return').map((e) => e.actor)).toEqual([0, 0, 0]);
+  expect(g.ships[0].energy).toBe(5);
+  expect(r.events.filter((e) => e.text.includes('armor stopped'))).toHaveLength(1);
+  expect(r.scored).toEqual([2, 3]);
+  const h = atCard('broadside');
+  h.ships[0].site = h.ships[1].site = 12;
+  const both = play(h, [{ fire: { target: 1, room: 'guns' } }, { fire: { target: 0, room: 'guns' } }]);
+  expect(both.scored).toEqual([0, 1]);
+  expect(both.events.some((e) => e.kind === 'return')).toBe(false);
 });
 
-it('scores Lighthouse cargo at completion, pays only winning captains and gives each tied winner full VP', () => {
-  for (const id of ['lens','last'] as const) {
-    const g = atCard(id); const vp = id === 'last' ? 8 : 5;
-    for (const ship of g.ships) ship.site = 9;
-    g.ships[2].titanium = 0;
-    const result = play(g,g.ships.map(() => ({action:'lift'})));
-    expect(result.scored).toEqual([0,1]);
-    expect(g.ships.map(s=>s.vp)).toEqual([vp,vp,0]);
-    expect(g.ships[0].titanium).toBe(id === 'lens' ? 5 : 6);
-    expect(g.ships[2].titanium).toBe(2); // Late production cannot qualify the failed lift.
-    if (id === 'last') expect(g.ships[0].energy).toBe(3);
+it('allows a return volley with an empty Hold, and charges exactly once for a prepaid reply at zero', () => {
+  for (const prepay of [false, true]) {
+    const g = atCard('broadside');
+    g.ships[0].site = 2;
+    g.ships[1].site = 12;
+    g.ships[0].energy = Number(prepay);
+    const report = play(g, [
+      { path: [12], fire: prepay ? { target: 1, room: 'engine' } : null },
+      { fire: { target: 0, room: 'winch' } },
+    ]);
+    expect(report.events.filter((e) => e.actor === 0 && e.kind === 'return')).toHaveLength(1);
+    expect(report.events.filter((e) => e.actor === 0 && e.kind === 'fire')).toHaveLength(0);
+    expect(g.ships[0].energy).toBe(1); // Empty Hold receives one when the next round starts.
   }
 });
 
-it('settles straits, threshold harbor ties and cargo totals before optional builds', () => {
-  const g = atCard('strait'); g.sites[2].owner = 1;
-  expect(play(g).scored).toEqual([1]);
-  const small = atCard('harbor'); expect(play(small).scored).toEqual([]);
-  const h = atCard('harbor'); h.sites[2].owner = h.sites[5].owner = 0;
-  expect(play(h).scored).toEqual([0]);
-  const f = atCard('holds'); f.ships[0].titanium++;
-  const prev = f.fleet(0).length;
-  expect(play(f,[{build:'bot'}]).scored).toEqual([0]);
-  expect(f.fleet(0)).toHaveLength(prev+1);
+it('fires a Rangefinder from Home and protects the harbor from aimed shots and return fire', () => {
+  const g = atCard('broadside');
+  g.ships[0].site = 0;
+  g.ships[1].site = 1;
+  g.ships[2].site = 2;
+  for (const ship of g.ships) ship.deck[2] = 'rangefinder';
+  const report = play(g, [
+    { fire: { target: 1, room: 'engine' } },
+    {},
+    { fire: { target: 0, room: 'winch' } },
+  ]);
+  expect(report.scored).toEqual([0]);
+  expect(report.events.some((e) => e.kind === 'return')).toBe(false);
+  expect(report.events.some((e) => e.kind === 'damage' && e.actor === 0)).toBe(false);
 });
 
-it('builds using that round’s production, grants gates only to owners and supplies trailing captains', () => {
-  const g = match(3, 0);
-  play(g,[{path:[1],build:'gate'}]);
-  expect(g.sites[1].gate).toBe(true); expect(g.ships[0].titanium).toBe(0);
-  expect(g.neighbors(0,1)).toContain(9); expect(g.neighbors(1,1)).not.toContain(9);
-  g.ships[0].vp = 5; g.ships[1].energy = 0; g.ships[2].energy = 2;
-  play(g);
-  expect(g.ships[1].energy).toBe(2); expect(g.ships[2].energy).toBe(3);
-  g.sites[1].owner = 1;
-  expect(g.neighbors(1,9)).toContain(1); expect(g.neighbors(0,9)).not.toContain(1);
-});
-
-it('keeps a dated last sighting and does not use hidden enemy cargo in a new reading', () => {
-  const g = match(3);
-  expect(g.reading(0,1)).toBeNull();
-  play(g,[{path:[2]},{path:[4]}]);
-  const reading = g.reading(0,1)!;
-  expect(reading).toMatchObject({current:true,round:2,aboard:4,bestBeat:1});
-  play(g,[{path:[0]},{path:[3]}]);
-  expect(g.reading(0,1)).toEqual({...reading,current:false});
-  expect(g.reading(0,1)?.titanium).not.toBe(g.ships[1].titanium);
-});
-
-it('rotates homes and shuffles each of three fresh charts, keeping campaign VP and ties', () => {
-  const g = match(4,35,true);
-  const decks = new Set<string>();
-  for (let i = 0; i < 3; i++) {
-    expect(g.ships[0]).toMatchObject({site:i*3,vp:0,titanium:2,energy:2});
-    const deck = cardOrder(g.seed,g.chart); decks.add(deck.join('/'));
-    expect(new Set(deck).size).toBe(7); expect(deck[6]).toBe('last');
-    for (let j = 0; j < 8; j++) play(g);
+it('requires the full four-seat roster before starting', () => {
+  for (const size of [0, 2, 3, 5, 6]) {
+    const roster = Array.from({ length: size }, (_, slot) => ({ slot, name: 'Captain ' + slot }));
+    expect(() => new NavalGame().start(roster, {})).toThrow(/four/);
   }
-  expect(g.done).toBe(true); expect(g.results).toHaveLength(3);
-  expect(decks.size).toBe(3); expect(g.totals).toEqual([15,15,15,15]);
-  expect(g.winners()).toEqual([0,1,2,3]); expect(g.reports).toHaveLength(24);
-  const game = atCard('last'); game.ships[0].vp = game.ships[1].vp = 12; game.sites[2].owner = 1;
-  play(game); expect(game.winners()).toEqual([1]);
 });
 
-it('encodes every captain’s choices in four bytes and rejects invalid or replayed turns atomically', () => {
-  const g = match(6), adapter = new NavalAdapter(g);
-  const opts = { seed:0xf3124567,campaign:true,bonusSeats:[0,4] };
-  expect(decodeConfig(encodeConfig(opts))).toEqual(opts);
-  adapter.start(g.ships,encodeConfig(opts)); expect(g.fleet(4)).toHaveLength(5);
-  const order:Order = {turn:24,path:[17,18],action:'jam',target:5,shore:3,build:'gate'};
-  expect(encodeOrder(order)).toHaveLength(4); expect(decodeOrder(encodeOrder(order))).toEqual(order);
-  const hash = g.hash(); expect(g.reveal([...g.ships.map(s=>g.idle(s.slot)).slice(0,-1),order])).toBe(false);
-  expect(g.hash()).toBe(hash); expect(decodeOrder(Uint8Array.of(1,0,0,255))).toBeNull();
+it('splits simultaneous last-hit salvage and keeps indivisible cargo aboard the towed ship', () => {
+  const g = atCard('broadside');
+  for (const ship of g.ships) ship.site = 12;
+  const victim = g.ships[0];
+  victim.broken = ['guns'];
+  victim.titanium = 7;
+  victim.energy = 9;
+  const report = play(g, [
+    {},
+    { fire: { target: 0, room: 'winch' } },
+    { fire: { target: 0, room: 'engine' } },
+  ]);
+  expect(report.scored).toEqual([1, 2]);
+  expect(victim).toMatchObject({ site: 0, titanium: 7, energy: 5, broken: [] });
+  for (const ship of g.ships.slice(1, 3)) expect(ship).toMatchObject({ titanium: 9, energy: 7 });
+});
+
+it('carries unfinished damage, repairs free at Home or beside a workshop, and salvages pre-production cargo on a tow', () => {
+  const g = atCard('broadside');
+  g.ships[0].site = g.ships[1].site = 12;
+  g.ships[0].broken = ['engine', 'winch'];
+  g.ships[0].energy = 7;
+  g.ships[0].titanium = 5;
+  const deck = [...g.ships[0].deck];
+  play(g, [{}, { fire: { target: 0, room: 'guns' } }]);
+  expect(g.ships[0]).toMatchObject({ site: 0, broken: [], deck, titanium: 5, energy: 4 });
+  expect(g.ships[1]).toMatchObject({ energy: 8, titanium: 10 });
+  const h = match();
+  const s = h.ships[0];
+  s.site = 2;
+  s.titanium = 0;
+  s.broken = ['engine', 'winch'];
+  h.sites[1].owner = null;
+  s.deck[1] = 'workshop';
+  play(h);
+  expect(s.broken).toEqual(['engine']);
+  s.site = 0;
+  play(h);
+  expect(s.broken).toEqual([]);
+});
+
+it('uses capacitors before ordinary rooms, ties matching capacitors, and pays only qualifying earliest deliveries immediately', () => {
+  const g = atCard('lens');
+  for (const s of g.ships) s.site = 12;
+  g.ships[0].deck[1] = 'capacitor';
+  g.ships[2].deck[1] = 'capacitor';
+  const r = play(g, [{ lift: true }, { lift: true, fire: { target: 0, room: 'winch' } }, { lift: true }]);
+  expect(r.scored).toEqual([0, 2]);
+  expect(g.ships[2].titanium).toBe(6); // 6 - 2 on the lift + 2 from the Yard.
+  const h = atCard('last');
+  h.ships[0].site = h.ships[1].site = 12;
+  h.ships[0].energy = 1;
+  expect(play(h, [{ lift: true }, { lift: true }]).scored).toEqual([1]);
+  expect(h.ships[1].vp).toBe(10);
+  expect(h.ships[1].energy).toBe(4);
+});
+
+it('rangefinders change both directions independently and a heavy crane reduces defending berths', () => {
+  const g = atCard('broadside');
+  g.ships[0].site = 2;
+  g.ships[1].site = 12;
+  g.ships[0].deck[2] = 'rangefinder';
+  expect(play(g, [{ fire: { target: 1, room: 'engine' } }]).events.some((e) => e.kind === 'return')).toBe(
+    false,
+  );
+  g.ships[1].deck[2] = 'rangefinder';
+  expect(play(g, [{ fire: { target: 1, room: 'engine' } }]).events.some((e) => e.kind === 'return')).toBe(
+    true,
+  );
+  const h = atCard('raid');
+  h.ships[0].site = 2;
+  h.ships[0].deck[1] = 'crane';
+  const bots = h.berths(4).map((b) => b.id);
+  expect(h.preview(0, { ...h.idle(0), lift: true, path: [4] }).completion).toBe(3);
+  expect(play(h, [{ lift: true, path: [4] }]).scored).toEqual([0]);
+  expect(h.fleet(1).map((b) => b.id)).toEqual(expect.arrayContaining(bots));
+});
+
+it('scores every cross-sector strait, and Shipyard only after a paid module build, including replacements', () => {
+  const g = atCard('strait', { chartId: 'lanes' });
+  for (const p of g.sites.filter((s) => s.kind === 'yard')) p.owner = null;
+  g.sites[2].owner = g.sites[5].owner = 2;
+  expect(play(g).scored).toEqual([2]);
+  const h = atCard('shipyard');
+  h.ships[0].deck[2] = 'armor';
+  h.ships[0].titanium = 1;
+  h.ships[2].site = 12;
+  const r = play(h, [
+    { build: { module: 'rangefinder', slot: 'fore' } },
+    { build: 'bot' },
+    { build: { module: 'armor', slot: 'mid' } },
+  ]);
+  expect(r.scored).toEqual([0]);
+  expect(h.ships[0].deck[2]).toBe('rangefinder');
+  expect(h.ships[0].titanium).toBe(0);
+  expect(h.fleet(1)).toHaveLength(5);
+  h.ships[1].deck[0] = 'smelter';
+  h.ships[1].energy = 4;
+  const titanium = h.ships[1].titanium;
+  play(h);
+  expect(h.ships[1]).toMatchObject({ energy: 2, titanium: titanium + 3 });
+});
+
+it('keeps snapshots of modules, crew and damage in dated sightings and preserves all equal chart winners', () => {
+  const g = match();
+  expect(g.reading(0, 1)).toBeNull();
+  play(g, [{ path: [2] }, { path: [4], build: { slot: 'aft', module: 'turbine' } }]);
+  const reading = g.reading(0, 1)!;
+  expect(reading).toMatchObject({ current: true, deck: ['turbine', null, 'armor'] });
+  play(g, [{ path: [0] }, { path: [3], build: { slot: 'aft', module: 'workshop' } }]);
+  expect(g.reading(0, 1)).toEqual({ ...reading, current: false });
+  const h = match({ campaign: true, course: ['lanes', 'reef'] });
+  for (const [index, id] of ['tern', 'lanes', 'reef'].entries()) {
+    expect(h.chartId).toBe(id);
+    expect(h.ships[0].site).toBe(3 * index);
+    expect(h.edges).toEqual(chartEdges(4, h.chartId));
+    for (let j = 0; j < 8; j++) play(h);
+  }
+  expect(h.winners()).toEqual([0, 1, 2, 3]);
+  expect(h.totals).toEqual([0, 0, 0, 0]);
+  expect(new Set(campaignCourse(123)).size).toBe(2);
+});
+
+it('packs all combinations of fitted modules, rooms and captains in four bytes and rejects invalid turns atomically', () => {
+  const g = match(),
+    adapter = new NavalAdapter(g),
+    cfg = {
+      seed: 0xf3124567,
+      campaign: true,
+      bonusSeats: [0, 3],
+      course: ['lanes', 'reef'] as MatchOptions['course'],
+      hulls: [...HULLS] as MatchOptions['hulls'],
+    };
+  const bytes = encodeConfig(cfg);
+  expect(bytes).toHaveLength(9);
+  expect(decodeConfig(bytes)).toMatchObject(cfg);
+  adapter.start(g.ships, bytes);
+  for (const [target] of g.ships.entries())
+    for (const room of ROOMS)
+      for (const id of MODULE_IDS)
+        for (const slot of SLOTS) {
+          const o: Order = {
+            turn: 24,
+            path: [25, 26],
+            lift: true,
+            fire: { target, room },
+            shore: 3,
+            build: { slot, module: id },
+          };
+          const wire = encodeOrder(o);
+          expect(wire).toHaveLength(4);
+          expect(decodeOrder(wire)).toEqual(MODULES[id].fits.includes(slot) ? o : null);
+        }
+  const before = g.hash();
+  expect(g.reveal(g.ships.map((s) => ({ ...g.idle(s.slot), turn: 25 })))).toBe(false);
+  expect(g.hash()).toBe(before);
+  expect(decodeOrder(Uint8Array.of(1, 255, 255, 255))).toBeNull();
+  expect(cardOrder(1, 1)).toHaveLength(7);
+});
+
+it('draws only the missing campaign charts and starts identical local and wire games', () => {
+  for (const seed of [0, 5, 72, 2345]) {
+    const course = campaignCourse(seed, ['lanes']);
+    expect(course[0]).toBe('lanes');
+    expect(['open', 'reef', 'wide']).toContain(course[1]);
+    for (const config of [{ seed, chartId:'tern' as const }, { seed, campaign: true, course: ['lanes'] as MatchOptions['course'] }]) {
+      expect(match(config).hash()).toBe(match(decodeConfig(encodeConfig(config))).hash());
+    }
+  }
+  expect(() => campaignCourse(4, ['reef', 'reef'])).toThrow();
 });

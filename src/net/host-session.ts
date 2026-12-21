@@ -9,6 +9,7 @@ import { commonMode, PeerRate } from './rate-control';
 import { channelForSlot, encodeStart, SessionBase, SYS_NAME, SYS_REVEAL, type SessionOptions } from './session-base';
 
 interface ClientInfo {
+  lobbyChoice?:number;
   rate: PeerRate | null;
   slot: number;
   name: string;
@@ -72,7 +73,7 @@ export class HostSession extends SessionBase {
 
   constructor(link: Link, game: SessionGame, o: SessionOptions & { maxPlayers: number; playerId?: number }) {
     super(link, game, o);
-    this.maxPlayers = o.maxPlayers;
+    this.maxPlayers = game.requiredPlayers ?? o.maxPlayers;
     this.hostId = o.playerId ?? newPlayerId();
   }
 
@@ -123,7 +124,7 @@ export class HostSession extends SessionBase {
 
   get lobbyPlayers(): Player[] {
     if (this.started) return this.players;
-    return [{ slot: 0, name: this.name }, ...[...this.clients.values()].map((c) => ({ slot: c.slot, name: c.name }))];
+    return [{ slot:0, name:this.name, lobbyChoice:this.lobbyChoice }, ...[...this.clients.values()].map(c=>({slot:c.slot,name:c.name,lobbyChoice:c.lobbyChoice}))];
   }
 
   private publishName(slot: number, name: string) {
@@ -136,6 +137,7 @@ export class HostSession extends SessionBase {
   startGame(config: Uint8Array = new Uint8Array(0)) {
     if (!this.lobbyOpen || this.started) return;
     const players = this.lobbyPlayers.sort((a, b) => a.slot - b.slot);
+    if (this.game.requiredPlayers !== undefined && players.length !== this.game.requiredPlayers) return;
     const data = encodeStart(players, config);
     if (logPacketSize([{ data }]) > this.link.mtu) throw new Error('Roster and game configuration exceed the frame size.');
     this.lobbyOpen = false;
@@ -173,12 +175,16 @@ export class HostSession extends SessionBase {
       if (!c && this.lobbyOpen && this.clients.size < this.maxPlayers - 1) {
         let slot = 1;
         while (this.clients.has(slot)) slot++;
-        c = { rate: null, slot, name: p.name || defaultPlayerName(p.playerId), playerId: p.playerId, acked: -1, assumed: -1, lastPseq: -1, misses: 0, lost: false };
+        c = { rate: null, slot, name: p.name || defaultPlayerName(p.playerId), playerId: p.playerId, lobbyChoice:p.lobbyChoice, acked: -1, assumed: -1, lastPseq: -1, misses: 0, lost: false };
         this.clients.set(slot, c);
         this.debug(`${c.name} joined as slot ${slot}`);
         this.changed();
       }
       if (c) {
+        if (this.lobbyOpen && c.lobbyChoice!==p.lobbyChoice) {
+          c.lobbyChoice=p.lobbyChoice;
+          this.changed();
+        }
         c.lost = false;
         c.rate = p.adaptive || mode !== 'legacy' ? c.rate ?? new PeerRate(mode) : null;
       }

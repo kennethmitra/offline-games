@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Last Light · Map study</title>
+    <style>
+      @font-face {
+        font-family: Condensed;
+        src: url(../src/station-view/barlow-condensed-bold-latin.woff2) format('woff2');
+        font-weight: 700;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        color-scheme: dark;
+        background: #092f34;
+        color: #fff1cd;
+        font:
+          16px/1.45 system-ui,
+          sans-serif;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        width: min(100%, 1030px);
+        margin: 0 auto;
+        padding: clamp(12px, 3vw, 30px);
+      }
+      h1,
+      h2,
+      button,
+      summary {
+        font-family: Condensed, system-ui, sans-serif;
+      }
+      h1 {
+        font-size: clamp(32px, 6vw, 52px);
+        line-height: 1;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 26px;
+        margin: 0;
+      }
+      p {
+        margin: 0.25rem 0 0.7rem;
+        max-width: 62ch;
+      }
+      .switch,
+      .reach {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
+      .switch {
+        margin: 15px 0 10px;
+      }
+      button,
+      summary {
+        font-size: 18px;
+        cursor: pointer;
+      }
+      button {
+        min-height: 44px;
+        border: 1px solid #92ada1;
+        background: #124344;
+        color: #fff1cd;
+        border-radius: 5px;
+        padding: 6px 13px;
+      }
+      button[aria-pressed='true'] {
+        background: #f1d497;
+        color: #153d39;
+        border-color: #f1d497;
+      }
+      a {
+        color: #ffde9d;
+      }
+      a:focus-visible,
+      button:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #ffb364;
+        outline-offset: 2px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(230px, 28%);
+        border: 1px solid #699182;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .board {
+        position: relative;
+        background: #175749;
+      }
+      .board canvas {
+        width: 100%;
+        height: auto;
+        display: block;
+        touch-action: manipulation;
+      }
+      .panel {
+        padding: clamp(12px, 2vw, 22px);
+        background: #143d40;
+      }
+      #loc {
+        margin: 17px 0 1px;
+      }
+      #kind {
+        color: #dbca99;
+        margin: 0 0 12px;
+      }
+      #reach {
+        font-weight: 700;
+        color: #f5da9d;
+      }
+      .legend {
+        margin: 12px 0 0;
+        color: #d4e4ce;
+        font-size: 14px;
+      }
+      .legend b {
+        color: #ffce75;
+      }
+      details {
+        margin-top: 14px;
+      }
+      summary {
+        min-height: 44px;
+        color: #ffde9d;
+        padding: 9px 0;
+      }
+      .list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      .list button {
+        font: inherit;
+        font-size: 14px;
+      }
+      .counts {
+        margin: 0.3rem 0 0.8rem;
+        color: #c5d7c8;
+        font-size: 14px;
+      }
+      @media (max-width: 720px) {
+        .layout {
+          display: block;
+        }
+        .panel {
+          border-top: 1px solid #688b7b;
+        }
+        .panel h2 {
+          margin-top: 10px;
+        }
+        #loc {
+          margin-top: 10px;
+        }
+        .counts {
+          margin-top: 0.1rem;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Last Light map study</h1>
+      <p>
+        Explore Tern Sound and the compact Open Sea chart. Tap an island or passage to see
+        where a ship there could sail.
+      </p>
+      <p><a href="../index.html">Play Last Light</a></p>
+      <div class="switch" role="group" aria-label="Chart">
+        <button id="wide" aria-pressed="true">Tern Sound · regional</button
+        ><button id="open" aria-pressed="false">Open Sea · compact</button>
+      </div>
+      <div class="layout">
+        <div class="board">
+          <canvas
+            id="chart"
+            role="img"
+            aria-label="Interactive sea chart. The location list below offers the same controls."
+          ></canvas>
+        </div>
+        <section class="panel">
+          <h2 id="title"></h2>
+          <p class="counts" id="counts"></p>
+          <p id="desc"></p>
+          <div class="reach" role="group" aria-label="Sailing range">
+            <button id="one" aria-pressed="true">One sail</button
+            ><button id="two" aria-pressed="false">Boost</button>
+          </div>
+          <h2 id="loc"></h2>
+          <p id="kind"></p>
+          <p id="reach" aria-live="polite"></p>
+          <p class="legend">
+            <b>Gold routes</b> show your sailing range. A flag marks Home or a starting Yard. A gold ring
+            marks a double-yield frontier outpost, and a small dot marks open water.
+          </p>
+        </section>
+      </div>
+      <details>
+        <summary>Choose a location by name</summary>
+        <div id="list" class="list"></div>
+      </details>
+    </main>
+    <script type="module" src="./map-study.js"></script>
+  </body>
+</html>

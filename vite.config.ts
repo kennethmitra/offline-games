@@ -8,6 +8,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const stamp = `${pad(d.getMonth() + 1)}${pad(d.getDate())}.${pad(d.getHours())}${pad(d.getMinutes())}`;
 const sha = (process.env.GITHUB_SHA ?? '').slice(0, 7);
 const VERSION = `${pkg.version}-b${stamp}${sha ? '.' + sha : ''}`;
+const pages = ['index.html', 'docs/map-study.html'];
 
 function listFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -22,7 +23,7 @@ function serviceWorker(): Plugin {
     name: 'offline-sw',
     apply: 'build',
     generateBundle(_opts, bundle) {
-      const files = new Set<string>(['./', './index.html']);
+      const files = new Set<string>(['./', ...pages.map(page => './'+page)]);
       for (const name of Object.keys(bundle)) files.add('./' + name);
       for (const p of listFiles('public')) files.add('./' + relative('public', p).replace(/\\/g, '/'));
       files.delete('./sw.js');
@@ -38,5 +39,5 @@ export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(VERSION) },
   plugins: [serviceWorker()],
-  build: { target: 'es2020', assetsInlineLimit: 0 },
+  build: { target: 'es2020', assetsInlineLimit: 0, rolldownOptions: { input: pages } },
 });

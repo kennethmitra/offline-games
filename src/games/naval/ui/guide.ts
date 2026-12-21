@@ -1,17 +1,16 @@
 import { icon } from './symbols';
-
-export function fieldGuide(): string {
-  const rules = [
-    ['flag', 'Win the objective', 'From round 2, each objective awards 5 VP. Last light awards 8. The fleet can always see this round’s card and the next one.'],
-    ['route', 'Plot a course', 'Stay, sail one route, or spend 1 energy to Boost along two. Only your flagship can enter your Home. Everyone reveals and sails together.'],
-    ['lift', 'Lift or Jam', 'Each action costs 1 energy. Lift at the Lighthouse for a race, or at a rival or neutral outpost to capture it. Jam a named rival to stop their unfinished action if they end at your site.'],
-    ['clock', 'Read the beats', 'Your beat is 1 plus routes sailed plus empty ship stations. Four bots fill the ship. Lower beats act first. Jams go first within a beat. An action after beat 4 fails.'],
-    ['bot', 'Put bots to work', 'Each bot ashore makes 1 titanium at a Yard or 1 energy at a Tidal Station. Each defending bot delays a capture by a beat. Neutral bots offer no defense.'],
-    ['trophy', 'Share a tie', 'Everyone tied for an objective earns the full points. A tied capture leaves the flag in place. After round 8, most VP wins. Most outposts breaks a chart tie.'],
+export function fieldGuide():string {
+  const rules=[
+    ['flag','Score the card','Rounds 2–7 award their round number in points. Last light is worth 10. Tied captains each score the full card.'],
+    ['route','Sail','Stay, sail one route, or Boost along two. Only you may enter your Home. Gold routes mark straits. Hold the two outposts at either end for Strait watch.'],
+    ['ship','Use your rooms','Spend 1 energy each to Boost with the Engine, Lift with the Winch, or Fire with the Guns. You can order all three together.'],
+    ['clock','Read the beats','Your beat is 1 plus routes sailed plus empty stations. Four bots fully crew a ship. Modules can improve individual rooms. Rooms act through beat 4.'],
+    ['lift','Lift','Lift at the Lighthouse on a delivery card, or capture an outpost. Each defending bot delays your capture one beat. Neutral bots do not defend. Tied captures keep the flag in place.'],
+    ['fire','Fire','Choose a rival and its Engine, Winch or Guns. Shots land together before lifts. Working Guns that have not fired can immediately answer every attacker on that beat. A prepaid shot covers return fire.'],
+    ['build','Repair and tow','Repair each broken room for 1 titanium, free at Home. Three broken rooms send you Home. The last attacker salvages half your cargo, rounded down. You keep your bots, modules and points.'],
+    ['bot','Put bots to work','Sheltered berths make 1 titanium at a Yard or 1 energy at a Station per bot. On Tern Sound, frontier berths marked 2× make two. Capture a frontier, then land bots there the following round. Move bots before sailing from your outpost. After repairs, build a bot or fit one deck module at a site you own.'],
   ];
-  return `<p class="ll-intro">Secretly give your flagship one set of orders each round. Score the most victory points across eight rounds.</p>
-    <div class="ll-guide-list">${rules.map(([glyph, title, desc]) => `<section>${icon(glyph, 26)}<div><h3>${title}</h3><p>${desc}</p></div></section>`).join('')}</div>
-    <details class="ll-details"><summary>Building and crew moves</summary><p>Starting at an outpost you own lets you move bots between its three berths and your ship. Keep at least one aboard. Build one new bot for 3 titanium at a site you own, or a tide gate for 4 at a Yard you own. A gate opens a private route to the Lighthouse. Builds happen after production.</p></details>
-    <details class="ll-details"><summary>What each captain can see</summary><p>Ship positions, flags, berths, scores and the two cards are public. A ship at your site or one route away shares its crew and cargo reading. Farther away, you see its last reading and round. Orders are secret until reveal.</p></details>
-    <details class="ll-details"><summary>Playing three charts</summary><p>Play three eight-round charts. Home sectors rotate and each chart starts with fresh ships, cargo and objective cards. Highest total VP wins, and tied leaders share the campaign.</p></details>`;
+  return `<div class="ll-guide-list">${rules.map(([glyph,title,desc])=>`<section>${icon(glyph,26)}<div><h3>${title}</h3><p>${desc}</p></div></section>`).join('')}</div>
+  <details class="ll-details"><summary>Fleet readings</summary><p>Inspect a ship at your site or one route away to see its crew, cargo, modules and damage. Farther away you keep your last dated reading.</p></details>
+  <details class="ll-details"><summary>Campaigns and ties</summary><p>Three fresh charts begin with Tern Sound. Homes rotate each game. Most VP wins a chart, with outposts breaking ties. Equal campaign totals share the win.</p></details>`;
 }

@@ -14,7 +14,7 @@ export interface GameRoom {
   close(): Promise<void>;
 }
 export type OpenRoom = (role: 'host' | 'crew', name: string, game: SessionGame,
-  options: { gameId: number; maxPlayers: number; resume?: boolean; store?: SaveStore }, changed: () => void) => Promise<GameRoom>;
+  options: { gameId: number; maxPlayers: number; lobbyChoice?:number; resume?: boolean; store?: SaveStore }, changed: () => void) => Promise<GameRoom>;
 export interface SaveStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;

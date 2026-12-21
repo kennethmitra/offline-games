@@ -8,6 +8,7 @@ export interface SessionOptions {
   gameId: number;
   name: string;
   clock?: Clock;
+  lobbyChoice?:number;
   /** Logs protocol events (for the debug drawer). */
   debug?: (msg: string) => void;
 }
@@ -52,6 +53,7 @@ export abstract class SessionBase {
   readonly gameId: number;
   readonly clock: Clock;
   readonly name: string;
+  readonly lobbyChoice?:number;
   sessionId = 0;
   slot = -1;
   players: Player[] = [];
@@ -71,6 +73,7 @@ export abstract class SessionBase {
     this.game = game;
     this.gameId = o.gameId;
     this.name = o.name;
+    this.lobbyChoice=o.lobbyChoice;
     this.clock = o.clock ?? realClock;
     this.debug = o.debug ?? (() => undefined);
     this.notifier = new Notifier(this.clock);

@@ -1,11 +1,11 @@
 import type { Player } from '../contract';
 import { LocalRoom } from '../../play/local-room';
 import type { GameRoom, OpenRoom, SaveStore } from '../../play/room';
-import { CAPTAINS, type MatchOptions, type Order } from './model';
+import { CAPTAINS, HULLS, type Hull, type MatchOptions, type Order } from './model';
 import { NavalGame } from './game';
 import { encodeConfig, encodeOrder, NAVAL_GAME_ID, NavalAdapter } from './orders';
 
-const SAVE = 'last-light.local.2';
+const SAVE = 'last-light.local.5';
 type Kind = 'setup' | 'local' | 'host' | 'crew';
 export interface GameState {
   kind: Kind; seat: number | null; handoff: boolean; busy: boolean;
@@ -42,29 +42,29 @@ export class GameController {
   }
 
   private savedHost(): boolean {
-    try { return this.store?.getItem('last-light.hosted') === '1'; } catch { return false; }
+    try { return this.store?.getItem('last-light.hosted.5') === '1'; } catch { return false; }
   }
-  local(count: number, options: MatchOptions = {}, names: readonly string[] = []) {
-    if (this.kind !== 'setup' || !Number.isInteger(count) || count < 3 || count > 6) return;
-    const players = CAPTAINS.slice(0, count).map((fallback, slot) => ({ slot, name: names[slot]?.trim() || fallback }));
+  local(options: MatchOptions = {}, names: readonly string[] = []) {
+    if (this.kind !== 'setup') return;
+    const players = CAPTAINS.map((fallback, slot) => ({ slot, name: names[slot]?.trim() || fallback }));
     this.room = new LocalRoom(players, this.adapter, this.store, SAVE);
     this.kind = 'local'; this.handoff = true; this.message = '';
     this.room.start(encodeConfig(options));
     this.onChange?.();
   }
 
-  host(name: string) { return this.connect('host', name); }
+  host(name:string,hull:Hull='gunboat') { return this.connect('host',name,false,hull); }
   resumeHost(name: string) { return this.connect('host', name, true); }
-  join(name: string) { return this.connect('crew', name); }
+  join(name:string,hull:Hull='gunboat') { return this.connect('crew',name,false,hull); }
 
-  private async connect(role: 'host' | 'crew', name: string, resume = false) {
+  private async connect(role: 'host' | 'crew', name: string, resume = false, hull:Hull='gunboat') {
     if (this.kind !== 'setup' || this.busy) return;
     const generation = ++this.generation;
     this.kind = role; this.busy = true; this.message = 'Opening microphone…';
     this.onChange?.();
     try {
       const room = await this.open(role, name.trim(),
-        this.adapter, { gameId:NAVAL_GAME_ID, maxPlayers:6, resume, store:this.store }, () => this.onChange?.());
+        this.adapter, { gameId:NAVAL_GAME_ID, maxPlayers:CAPTAINS.length, lobbyChoice:HULLS.indexOf(hull), resume, store:this.store }, () => this.onChange?.());
       if (generation !== this.generation) { await room.close(); return; }
       this.room = room;
       this.message = '';
@@ -78,9 +78,10 @@ export class GameController {
   }
 
   start(options: MatchOptions = {}) {
-    if (this.kind !== 'host' || !this.room || this.room.started || this.room.players.length < 3) return;
-    this.room.start(encodeConfig(options));
-    try { this.store?.setItem('last-light.hosted', '1'); } catch { /* Play without a save. */ }
+    if (this.kind !== 'host' || !this.room || this.room.started || this.room.players.length !== CAPTAINS.length) return;
+    const hulls=this.room.players.slice().sort((a,b)=>a.slot-b.slot).map(p=>HULLS[p.lobbyChoice??0]);
+    this.room.start(encodeConfig({...options,hulls}));
+    try { this.store?.setItem('last-light.hosted.5', '1'); } catch { /* Play without a save. */ }
   }
   standIn(slot: number) {
     if (this.kind !== 'host' || !this.room?.standIn || this.game.done || this.room.locked.includes(slot) || !this.game.ships[slot]) return;
@@ -131,7 +132,7 @@ export class GameController {
   async restart() {
     if (this.kind === 'host') {
       this.room?.discard?.();
-      try { this.store?.removeItem('last-light.hosted'); } catch { /* Storage can be unavailable. */ }
+      try { this.store?.removeItem('last-light.hosted.5'); } catch { /* Storage can be unavailable. */ }
     }
     await this.close();
     try { this.store?.removeItem(SAVE); } catch { /* Storage can be unavailable. */ }

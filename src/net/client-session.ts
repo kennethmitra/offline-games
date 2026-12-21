@@ -99,7 +99,7 @@ export class ClientSession extends SessionBase {
         if (this.link.supportsChannel?.(candidate) !== false) channel = candidate;
       }
       await this.send(
-        { type: T.Join, session: 0, src: SRC_NONE, playerId: this.playerId, gameId: this.gameId, name: this.name, adaptive: true },
+        { type: T.Join, session: 0, src: SRC_NONE, playerId: this.playerId, gameId: this.gameId, name: this.name, adaptive: true, lobbyChoice:this.lobbyChoice },
         channel, [0], mode, 0, () => this.joinState === 'joining',
       );
       const deadline = this.clock.now() + Math.max(1, lanes) * this.airtime(14, mode) + 1800;
